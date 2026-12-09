@@ -1,77 +1,165 @@
 import {
-  View, Text, FlatList, RefreshControl, StyleSheet,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ArrowLeft, Inbox } from 'lucide-react-native';
 import { useAppState } from '../../hooks/useAppState';
-import { Card, SectionHeader, ListItem, EmptyState, SyncButton } from '../../components';
-import { Inbox } from 'lucide-react-native';
+import { EmptyState, FilterChips, ListItem, SearchBar } from '../../components';
 import { COLORS } from '../../constants/colors';
 
+const STATUS_FILTERS = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak'];
+
 export default function PengajuanScreen() {
+  const router = useRouter();
   const { normalized, loading, error, refresh } = useAppState();
-  const items = normalized?.items || [];
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Semua');
 
-  const onRefresh = useCallback(() => refresh(), [refresh]);
+  const items = useMemo(() => normalized?.items ?? [], [normalized?.items]);
 
-  const renderItem = useCallback(
-    ({ item }: { item: any }) => {
-      const title = item.barang || item.judul || item.nama || 'Ajukan Barang';
-      const qty = item.jumlah !== undefined ? `Qty ${item.jumlah}` : '';
-      const keperluan = item.keperluan || item.keterangan || '—';
-      const status = item.status || 'Pending';
-      return (
-        <ListItem
-          title={title}
-          subtitle={qty ? `${qty} · ${keperluan}` : keperluan}
-          rightText={item.tanggal || '—'}
-          status={status}
-        />
-      );
-    },
-    []
-  );
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items
+      .map((item, originalIndex) => ({ item, originalIndex }))
+      .filter(({ item }) => {
+        if (statusFilter !== 'Semua' && item.status.toLowerCase() !== statusFilter.toLowerCase()) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          item.nomor.toLowerCase().includes(q) ||
+          item.barang.toLowerCase().includes(q) ||
+          item.keperluan.toLowerCase().includes(q) ||
+          item.tanggal.toLowerCase().includes(q)
+        );
+      });
+  }, [items, query, statusFilter]);
+
+  const onRefresh = useCallback(() => {
+    void refresh();
+  }, [refresh]);
 
   return (
-    <View style={styles.container}>
-      <RefreshControl refreshing={loading} onRefresh={onRefresh} />
-      <View style={styles.headerRow}>
-        <View>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => router.replace('/pengaturan')}
+          accessibilityLabel="Kembali ke Menu"
+        >
+          <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
+        </TouchableOpacity>
+        <View style={styles.topText}>
           <Text style={styles.title}>Pengajuan Barang</Text>
           <Text style={styles.subtitle}>
-            Permintaan kebutuhan operasional — {items.length} pengajuan
+            {filtered.length} dari {items.length} permintaan
           </Text>
         </View>
-        <Inbox size={24} color={COLORS.primary} strokeWidth={2.2} />
+        <View style={styles.topIcon}>
+          <Inbox size={20} color={COLORS.warning} strokeWidth={2.2} />
+        </View>
       </View>
 
-      <Card style={styles.listCard}>
-        {loading ? (
-          <EmptyState message="Memuat pengajuan…" loading />
-        ) : items.length === 0 ? (
-          <EmptyState message="Belum ada pengajuan barang." />
-        ) : (
-          <FlatList
-            data={items}
-            keyExtractor={(_, i) => String(i)}
-            renderItem={renderItem}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 90 }}
+      <FlatList
+        style={styles.list}
+        data={filtered}
+        keyExtractor={({ item, originalIndex }) => `${item.nomor}-${originalIndex}`}
+        renderItem={({ item: { item, originalIndex } }) => {
+          const qty = item.jumlah ? item.jumlah : '';
+          const subtitle = [item.nomor, qty, item.keperluan || '—'].filter(Boolean).join(' · ');
+          return (
+            <ListItem
+              title={item.barang || 'Pengajuan Barang'}
+              subtitle={subtitle}
+              rightText={item.tanggal || '—'}
+              status={item.status}
+              onPress={() => router.push(`/detail/request-${originalIndex}`)}
+            />
+          );
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={onRefresh}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
           />
-        )}
-      </Card>
-
-      {error && <Text style={styles.errorText}>{error}</Text>}
-      <SyncButton onPress={onRefresh} syncing={loading} />
-      <View style={styles.spacer} />
-    </View>
+        }
+        ListHeaderComponent={
+          <View style={styles.controls}>
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Cari nomor, nama barang, atau keperluan…"
+            />
+            <FilterChips
+              options={STATUS_FILTERS}
+              selected={statusFilter}
+              onSelect={setStatusFilter}
+            />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <EmptyState
+            message={
+              loading && !normalized
+                ? 'Memuat pengajuan barang…'
+                : error ?? 'Belum ada pengajuan barang.'
+            }
+            loading={loading && !normalized}
+          />
+        }
+        contentContainerStyle={filtered.length ? styles.content : styles.emptyContent}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    gap: 12,
+    backgroundColor: COLORS.background,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topText: { flex: 1 },
   title: { fontSize: 20, fontWeight: '800', color: COLORS.text },
-  subtitle: { fontSize: 13, color: COLORS.textMuted, marginTop: 3 },
-  listCard: { backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, marginHorizontal: 16, marginBottom: 16, elevation: 1, shadowColor: COLORS.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4 },
-  errorText: { fontSize: 13, color: COLORS.danger, marginHorizontal: 16, marginBottom: 8 },
-  spacer: { height: 20 },
+  subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 1 },
+  topIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.warningBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  list: { flex: 1 },
+  controls: { gap: 10, marginBottom: 14 },
+  content: { padding: 16, paddingBottom: 28 },
+  emptyContent: { flexGrow: 1, padding: 16 },
+  error: { color: COLORS.danger, fontSize: 13 },
 });

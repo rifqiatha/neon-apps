@@ -1,4 +1,4 @@
-import { Text, View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text, View, TouchableOpacity, StyleSheet, type ViewStyle } from 'react-native';
 import React from 'react';
 import { Activity } from 'lucide-react-native';
 import { COLORS } from '../constants/colors';
@@ -10,62 +10,83 @@ type Props = {
   value: string | number;
   icon: React.ElementType<IconProps>;
   color: string;
+  subtitle?: string;
   onPress?: () => void;
+  style?: ViewStyle;
 };
 
-export function StatCard({ label, value, icon: Icon, color, onPress }: Props) {
+export function StatCard({ label, value, icon: Icon, color, subtitle, onPress, style }: Props) {
+  const content = (
+    <>
+      <View style={styles.topRow}>
+        <View style={[styles.iconWrap, { backgroundColor: `${color}15` }]}>
+          <Icon size={20} color={color} strokeWidth={2.3} />
+        </View>
+        <Text style={styles.value} numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
+      <Text style={styles.label} numberOfLines={1}>
+        {label}
+      </Text>
+      {subtitle ? (
+        <Text style={styles.subtitle} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      ) : null}
+    </>
+  );
+
+  if (!onPress) {
+    return <View style={[styles.card, style]}>{content}</View>;
+  }
+
   return (
-    <TouchableOpacity
-      style={[styles.card, { borderLeftWidth: 4, borderLeftColor: color }]}
-      onPress={onPress}
-      activeOpacity={0.85}
-    >
-      <View style={styles.iconWrap}>
-        <Icon size={22} color={color} strokeWidth={2.4} />
-      </View>
-      <View style={styles.textWrap}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.value}>{value}</Text>
-      </View>
+    <TouchableOpacity style={[styles.card, style]} onPress={onPress} activeOpacity={0.82}>
+      {content}
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
+    width: '48.2%',
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    elevation: 2,
+    shadowColor: COLORS.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+  },
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 12,
-    elevation: 1,
-    shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
   iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
   },
-  textWrap: { flex: 1 },
   label: {
-    fontSize: 12.5,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    fontWeight: '700',
+  },
+  subtitle: {
+    fontSize: 11.5,
     color: COLORS.textMuted,
-    fontWeight: '600',
-    marginBottom: 2,
+    marginTop: 2,
   },
   value: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
     color: COLORS.text,
   },

@@ -1,33 +1,33 @@
-import { useEffect, useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAppStore } from '../store/state';
-import { api } from '../services/api';
 
 export function useAppState() {
-  const { state, normalized, loading, error, setRaw, setLoading, setError, refresh } =
-    useAppStore();
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api.state();
-      setRaw(data);
-    } catch (err: any) {
-      setError(err?.message || 'Gagal memuat data dari server.');
-    } finally {
-      setLoading(false);
-    }
-  }, [setRaw, setLoading, setError]);
+  const state = useAppStore((store) => store.state);
+  const normalized = useAppStore((store) => store.normalized);
+  const loading = useAppStore((store) => store.loading);
+  const syncingServer = useAppStore((store) => store.syncingServer);
+  const error = useAppStore((store) => store.error);
+  const syncNotice = useAppStore((store) => store.syncNotice);
+  const lastSyncedAt = useAppStore((store) => store.lastSyncedAt);
+  const load = useAppStore((store) => store.load);
+  const syncServerAndReload = useAppStore((store) => store.syncServerAndReload);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
+
+  const refresh = useCallback(() => load(true), [load]);
+  const syncSheets = useCallback(() => syncServerAndReload(), [syncServerAndReload]);
 
   return {
     state,
     normalized,
     loading,
+    syncingServer,
     error,
-    refresh: load,
+    syncNotice,
+    lastSyncedAt,
+    refresh,
+    syncSheets,
   };
 }

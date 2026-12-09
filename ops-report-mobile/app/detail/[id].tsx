@@ -1,88 +1,164 @@
-import {
-  View, Text, FlatList, StyleSheet, TouchableOpacity,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import React from 'react';
-import { useAppState } from '../../hooks/useAppState';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ListItem, Card, SectionHeader, EmptyState } from '../../components';
-import { ArrowLeft, ClipboardList, Clock } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ArrowLeft } from 'lucide-react-native';
+import { Card, EmptyState } from '../../components';
+import { useAppState } from '../../hooks/useAppState';
 import { COLORS } from '../../constants/colors';
 
-export default function DetailScreen() {
-  const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { normalized } = useAppState();
-  const attendance = normalized?.attendance || [];
-  const work = normalized?.work || [];
-
-  const row = Number(id);
-  const isAbsensi = row >= 0 && row < attendance.length;
-  const isLaporan = row >= 0 && row < work.length;
-
-  const handleBack = () => router.back();
-
-  if (isAbsensi) {
-    const a = attendance[row];
-    return (
-      <View style={styles.container}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.back} onPress={handleBack} activeOpacity={0.85}>
-            <ArrowLeft size={20} color={COLORS.primary} strokeWidth={2} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Detail Absensi</Text>
-        </View>
-        <Card style={styles.card}>
-          <ListItem title="Nama" subtitle={a.name} />
-          <ListItem title="Tanggal" subtitle={a.date} />
-          <ListItem title="Masuk" subtitle={a.timeIn || '—'} rightText={a.timeOut || '—'} />
-          <ListItem title="Status" subtitle="Absensi harian" status={a.status} />
-        </Card>
-        <View style={styles.spacer} />
-      </View>
-    );
-  }
-
-  if (isLaporan) {
-    const w = work[row];
-    return (
-      <View style={styles.container}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity style={styles.back} onPress={handleBack} activeOpacity={0.85}>
-            <ArrowLeft size={20} color={COLORS.primary} strokeWidth={2} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Detail Laporan</Text>
-        </View>
-        <Card style={styles.card}>
-          <ListItem title="Judul" subtitle={w.title} />
-          <ListItem title="Kategori" subtitle={w.category} />
-          <ListItem title="Tanggal" subtitle={w.date} />
-          <ListItem title="Permasalahan" subtitle={w.problem || '—'} />
-          <ListItem title="Solusi" subtitle={w.solution || '—'} />
-          <ListItem title="Status" subtitle="Laporan pekerjaan" status="Selesai" />
-        </Card>
-        <View style={styles.spacer} />
-      </View>
-    );
-  }
-
+function DetailField({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.container}>
-      <View style={styles.headerRow}>
-        <TouchableOpacity style={styles.back} onPress={handleBack} activeOpacity={0.85}>
-          <ArrowLeft size={20} color={COLORS.primary} strokeWidth={2} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Detail</Text>
-      </View>
-      <EmptyState message="Data tidak ditemukan." />
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={styles.fieldValue}>{value || '—'}</Text>
     </View>
   );
 }
 
+export default function DetailScreen() {
+  const router = useRouter();
+  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { normalized } = useAppState();
+  const [kind, rawIndex] = String(id).split('-');
+  const index = Number(rawIndex);
+
+  const attendance = normalized?.attendance ?? [];
+  const work = normalized?.work ?? [];
+  const reimbursement = normalized?.reimbursement ?? [];
+  const items = normalized?.items ?? [];
+
+  const header = (title: string) => (
+    <View style={styles.header}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Kembali"
+        onPress={() => router.back()}
+        style={styles.back}
+      >
+        <ArrowLeft size={20} color={COLORS.primary} strokeWidth={2.3} />
+      </TouchableOpacity>
+      <Text style={styles.title}>{title}</Text>
+    </View>
+  );
+
+  if (kind === 'attendance' && Number.isInteger(index) && attendance[index]) {
+    const item = attendance[index];
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+          {header('Detail Absensi')}
+          <Card padding={18}>
+            <DetailField label="Nama Karyawan" value={item.name} />
+            <DetailField label="Tanggal" value={item.date} />
+            <DetailField label="Jam Masuk" value={item.timeIn || '—'} />
+            <DetailField label="Jam Pulang" value={item.timeOut || '—'} />
+            <DetailField label="Status Kehadiran" value={item.status || '—'} />
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (kind === 'work' && Number.isInteger(index) && work[index]) {
+    const item = work[index];
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+          {header('Detail Laporan')}
+          <Card padding={18}>
+            <DetailField label="Judul Pekerjaan" value={item.title} />
+            <DetailField label="Kategori" value={item.category || '—'} />
+            <DetailField label="Tanggal" value={item.date || '—'} />
+            <DetailField label="Permasalahan" value={item.problem || '—'} />
+            <DetailField label="Solusi / Tindak Lanjut" value={item.solution || '—'} />
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (kind === 'reimburse' && Number.isInteger(index) && reimbursement[index]) {
+    const item = reimbursement[index];
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+          {header('Detail Reimbursement')}
+          <Card padding={18}>
+            <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
+            <DetailField label="Tanggal" value={item.tanggal || '—'} />
+            <DetailField label="Pemohon" value={item.nama || '—'} />
+            <DetailField label="Keterangan" value={item.keterangan || '—'} />
+            <DetailField label="Nominal Total" value={item.total || '—'} />
+            <DetailField label="Status" value={item.status || '—'} />
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (kind === 'request' && Number.isInteger(index) && items[index]) {
+    const item = items[index];
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+          {header('Detail Pengajuan Barang')}
+          <Card padding={18}>
+            <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
+            <DetailField label="Tanggal" value={item.tanggal || '—'} />
+            <DetailField label="Nama Barang" value={item.barang || '—'} />
+            <DetailField label="Jumlah" value={item.jumlah || '—'} />
+            <DetailField label="Keperluan" value={item.keperluan || '—'} />
+            <DetailField label="Status" value={item.status || '—'} />
+          </Card>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.container}>
+        <View style={styles.content}>{header('Detail')}</View>
+        <EmptyState message="Data tidak ditemukan atau telah berubah." />
+      </View>
+    </SafeAreaView>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  headerRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
-  back: { padding: 6 },
-  title: { flex: 1, fontSize: 20, fontWeight: '800', color: COLORS.text },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, marginHorizontal: 16, marginBottom: 12, elevation: 1, shadowColor: COLORS.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4 },
-  spacer: { height: 20 },
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
+  content: { padding: 16, paddingBottom: 32 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 18, gap: 12 },
+  back: {
+    width: 42,
+    height: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 14,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+  },
+  title: { fontSize: 22, fontWeight: '800', color: COLORS.text },
+  field: {
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: 4,
+  },
+  fieldValue: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.text,
+    lineHeight: 22,
+  },
 });

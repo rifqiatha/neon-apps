@@ -9,14 +9,7 @@ type Props = ViewProps & {
 
 export function Card({ children, style, padding = 16, ...rest }: Props) {
   return (
-    <View
-      style={[
-        styles.container,
-        { padding },
-        style,
-      ]}
-      {...rest}
-    >
+    <View style={[styles.container, { padding }, style]} {...rest}>
       {children}
     </View>
   );
@@ -25,13 +18,13 @@ export function Card({ children, style, padding = 16, ...rest }: Props) {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
-    elevation: 1,
+    elevation: 2,
     shadowColor: COLORS.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
   },
 });

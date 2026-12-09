@@ -84,7 +84,7 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 android {
     externalNativeBuild {
         cmake {
-            buildStagingDirectory file('C:/b')
+            if (System.getenv("CMAKE_STAGING_DIR")) { buildStagingDirectory file(System.getenv("CMAKE_STAGING_DIR")) }
         }
     }
     ndkVersion rootProject.ext.ndkVersion
@@ -101,6 +101,13 @@ android {
         versionName "1.0.0"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+        if (System.getenv("CMAKE_STAGING_DIR")) {
+            externalNativeBuild {
+                cmake {
+                    arguments "-DCMAKE_OBJECT_PATH_MAX=230"
+                }
+            }
+        }
     }
     signingConfigs {
         debug {

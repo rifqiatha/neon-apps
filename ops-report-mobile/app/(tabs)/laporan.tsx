@@ -1,110 +1,109 @@
-import {
-  View,
-  Text,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-} from 'react-native';
-import React, { useCallback } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppState } from '../../hooks/useAppState';
-import { EmptyState, ListItem, SyncButton } from '../../components';
-import { ClipboardList } from 'lucide-react-native';
+import { EmptyState, FilterChips, ListItem, SearchBar } from '../../components';
 import { COLORS } from '../../constants/colors';
 
 export default function LaporanScreen() {
   const { normalized, loading, error, refresh } = useAppState();
   const router = useRouter();
-  const work = normalized?.work || [];
+  const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('Semua');
 
-  const onRefresh = useCallback(() => refresh(), [refresh]);
+  const work = useMemo(() => normalized?.work ?? [], [normalized?.work]);
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: { date: string; category: string; title: string; problem: string; solution: string }; index: number }) => (
-      <ListItem
-        title={item.title}
-        subtitle={`${item.date} · ${item.category}`}
-        status="Selesai"
-        onPress={() => router.push(`/detail/${index}`)}
-      />
-    ),
-    []
-  );
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set(work.map((item) => item.category || 'Lain-lain')));
+    return ['Semua', ...unique];
+  }, [work]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return work
+      .map((item, originalIndex) => ({ item, originalIndex }))
+      .filter(({ item }) => {
+        const cat = item.category || 'Lain-lain';
+        if (selectedCategory !== 'Semua' && cat !== selectedCategory) return false;
+        if (!q) return true;
+        return (
+          item.title.toLowerCase().includes(q) ||
+          cat.toLowerCase().includes(q) ||
+          item.problem.toLowerCase().includes(q) ||
+          item.solution.toLowerCase().includes(q) ||
+          item.date.toLowerCase().includes(q)
+        );
+      });
+  }, [work, query, selectedCategory]);
+
+  const onRefresh = useCallback(() => {
+    void refresh();
+  }, [refresh]);
 
   return (
-    <View style={styles.container}>
-      <RefreshControl refreshing={loading} onRefresh={onRefresh} />
-
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Laporan Pekerjaan</Text>
-          <Text style={styles.subtitle}>
-            {work.length} laporan mencatat dari server
-          </Text>
-        </View>
-        <ClipboardList size={26} color={COLORS.primary} strokeWidth={2.2} />
-      </View>
-
-      {loading ? (
-        <EmptyState message="Memuat laporan…" loading />
-      ) : work.length === 0 ? (
-        <EmptyState message="Belum ada laporan pekerjaan." />
-      ) : (
-        <FlatList
-          data={work}
-          keyExtractor={(item, i) => `${item.date}-${item.title}-${i}`}
-          renderItem={renderItem}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 90 }}
-        />
-      )}
-
-      {error && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
-
-      <SyncButton onPress={onRefresh} syncing={loading} />
-      <View style={styles.bottomSpacer} />
-    </View>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <FlatList
+        style={styles.container}
+        data={filtered}
+        keyExtractor={({ item, originalIndex }) => `${item.date}-${item.title}-${originalIndex}`}
+        renderItem={({ item: { item, originalIndex } }) => (
+          <ListItem
+            title={item.title || 'Laporan pekerjaan'}
+            subtitle={`${item.date || '—'} · ${item.problem && item.problem !== '—' ? item.problem : item.solution || 'Ketuk untuk detail'}`}
+            status={item.category || 'Umum'}
+            onPress={() => router.push(`/detail/work-${originalIndex}`)}
+          />
+        )}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={onRefresh}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.title}>Laporan Pekerjaan</Text>
+            <Text style={styles.subtitle}>
+              {filtered.length} dari {work.length} laporan operasional
+            </Text>
+            <View style={styles.controls}>
+              <SearchBar value={query} onChangeText={setQuery} placeholder="Cari judul, masalah, solusi…" />
+              <FilterChips
+                options={categories}
+                selected={selectedCategory}
+                onSelect={setSelectedCategory}
+              />
+            </View>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <EmptyState
+            message={
+              loading && !normalized
+                ? 'Memuat laporan pekerjaan…'
+                : error ?? 'Tidak ada laporan yang cocok.'
+            }
+            loading={loading && !normalized}
+          />
+        }
+        contentContainerStyle={filtered.length ? styles.content : styles.emptyContent}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    marginTop: 4,
-  },
-  errorBanner: {
-    backgroundColor: '#FEF2F2',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    padding: 10,
-    marginHorizontal: 16,
-    marginBottom: 8,
-  },
-  errorText: {
-    fontSize: 13,
-    color: COLORS.danger,
-  },
-  bottomSpacer: { height: 20 },
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
+  content: { padding: 16, paddingBottom: 28 },
+  emptyContent: { flexGrow: 1, padding: 16 },
+  header: { paddingBottom: 14 },
+  title: { fontSize: 26, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
+  subtitle: { marginTop: 3, fontSize: 13.5, color: COLORS.textMuted },
+  controls: { marginTop: 14, gap: 10 },
+  error: { marginTop: 10, color: COLORS.danger, fontSize: 13 },
 });
