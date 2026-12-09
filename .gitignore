@@ -1,0 +1,11 @@
+node_modules/
+.idea/
+.expo/
+*.log
+dist/
+dist-verify/
+android/build/
+android/app/build/
+android/.gradle/
+android/app/.cxx/
+android/.kotlin/
