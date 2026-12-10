@@ -1,9 +1,8 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Alert } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Alert, Share } from 'react-native';
 import React, { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Edit3, Printer } from 'lucide-react-native';
-import * as Print from 'expo-print';
 import { Card, EmptyState, FormModal } from '../../components';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
@@ -36,30 +35,43 @@ export default function DetailScreen() {
   const reimbursement = normalized?.reimbursement ?? [];
   const items = normalized?.items ?? [];
 
-  const handlePrint = async (title: string, contentHtml: string) => {
+  const handlePrint = async (title: string, contentHtml: string, textSummary: string) => {
     try {
-      await Print.printAsync({
-        html: `
-          <html>
-            <head>
-              <style>
-                body { font-family: Helvetica, Arial, sans-serif; padding: 24px; color: #0F172A; }
-                h1 { font-size: 20px; border-bottom: 2px solid #0F62FE; padding-bottom: 8px; margin-bottom: 16px; }
-                .row { margin-bottom: 12px; border-bottom: 1px solid #E2E8F0; padding-bottom: 8px; }
-                .label { font-size: 11px; font-weight: bold; color: #64748B; text-transform: uppercase; }
-                .value { font-size: 14px; margin-top: 4px; font-weight: 600; }
-              </style>
-            </head>
-            <body>
-              <h1>OPS Report - ${title}</h1>
-              ${contentHtml}
-              <p style="margin-top: 30px; font-size: 10px; color: #94A3B8;">Dicetak dari OPS Report Mobile · sisops-bsi.site</p>
-            </body>
-          </html>
-        `,
+      const Print = await import('expo-print');
+      if (Print && typeof Print.printAsync === 'function') {
+        await Print.printAsync({
+          html: `
+            <html>
+              <head>
+                <style>
+                  body { font-family: Helvetica, Arial, sans-serif; padding: 24px; color: #0F172A; }
+                  h1 { font-size: 20px; border-bottom: 2px solid #0F62FE; padding-bottom: 8px; margin-bottom: 16px; }
+                  .row { margin-bottom: 12px; border-bottom: 1px solid #E2E8F0; padding-bottom: 8px; }
+                  .label { font-size: 11px; font-weight: bold; color: #64748B; text-transform: uppercase; }
+                  .value { font-size: 14px; margin-top: 4px; font-weight: 600; }
+                </style>
+              </head>
+              <body>
+                <h1>OPS Report - ${title}</h1>
+                ${contentHtml}
+                <p style="margin-top: 30px; font-size: 10px; color: #94A3B8;">Dicetak dari OPS Report Mobile · sisops-bsi.site</p>
+              </body>
+            </html>
+          `,
+        });
+        return;
+      }
+    } catch {
+      // Fallback if native ExpoPrint is not compiled into active client
+    }
+
+    try {
+      await Share.share({
+        title: `OPS Report - ${title}`,
+        message: `*OPS Report - ${title}*\n\n${textSummary}\n\n_sisops-bsi.site_`,
       });
-    } catch (e) {
-      Alert.alert('Cetak Gagal', e instanceof Error ? e.message : 'Terjadi kesalahan saat mencetak.');
+    } catch {
+      Alert.alert('Cetak / Bagikan', 'Gagal membagikan atau mencetak dokumen.');
     }
   };
 
@@ -98,10 +110,11 @@ export default function DetailScreen() {
       <div class="row"><div class="label">Jam Pulang</div><div class="value">${item.timeOut || '—'}</div></div>
       <div class="row"><div class="label">Status</div><div class="value">${item.status}</div></div>
     `;
+    const textSummary = `Nama: ${item.name}\nTanggal: ${item.date}\nJam Masuk: ${item.timeIn || '—'}\nJam Pulang: ${item.timeOut || '—'}\nStatus: ${item.status}`;
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-          {header('Detail Absensi', undefined, () => handlePrint('Absensi Karyawan', printHtml))}
+          {header('Detail Absensi', undefined, () => handlePrint('Absensi Karyawan', printHtml, textSummary))}
           <Card padding={18}>
             <DetailField label="Nama Karyawan" value={item.name} />
             <DetailField label="Tanggal" value={item.date} />
@@ -123,13 +136,14 @@ export default function DetailScreen() {
       <div class="row"><div class="label">Permasalahan</div><div class="value">${item.problem}</div></div>
       <div class="row"><div class="label">Solusi / Tindak Lanjut</div><div class="value">${item.solution}</div></div>
     `;
+    const textSummary = `Judul: ${item.title}\nKategori: ${item.category}\nTanggal: ${item.date}\nMasalah: ${item.problem}\nSolusi: ${item.solution}`;
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
           {header(
             'Detail Laporan',
             () => setEditModalVisible(true),
-            () => handlePrint('Laporan Pekerjaan', printHtml),
+            () => handlePrint('Laporan Pekerjaan', printHtml, textSummary),
           )}
           <Card padding={18}>
             <DetailField label="Judul Pekerjaan" value={item.title} />
@@ -179,13 +193,14 @@ export default function DetailScreen() {
       <div class="row"><div class="label">Nominal Total</div><div class="value">${item.total}</div></div>
       <div class="row"><div class="label">Status</div><div class="value">${item.status}</div></div>
     `;
+    const textSummary = `Nomor: ${item.nomor}\nTanggal: ${item.tanggal}\nPemohon: ${item.nama}\nKeterangan/Item: ${item.keterangan}\nTotal: ${item.total}\nStatus: ${item.status}`;
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
           {header(
             'Detail Reimbursement',
             () => setEditModalVisible(true),
-            () => handlePrint('Reimbursement', printHtml),
+            () => handlePrint('Reimbursement', printHtml, textSummary),
           )}
           <Card padding={18}>
             <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
@@ -236,13 +251,14 @@ export default function DetailScreen() {
       <div class="row"><div class="label">Keperluan</div><div class="value">${item.keperluan}</div></div>
       <div class="row"><div class="label">Status</div><div class="value">${item.status}</div></div>
     `;
+    const textSummary = `Nomor: ${item.nomor}\nTanggal: ${item.tanggal}\nBarang: ${item.barang}\nJumlah: ${item.jumlah}\nKeperluan: ${item.keperluan}\nStatus: ${item.status}`;
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
           {header(
             'Detail Pengajuan Barang',
             () => setEditModalVisible(true),
-            () => handlePrint('Pengajuan Barang', printHtml),
+            () => handlePrint('Pengajuan Barang', printHtml, textSummary),
           )}
           <Card padding={18}>
             <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
