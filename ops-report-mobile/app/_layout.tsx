@@ -1,10 +1,77 @@
-import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from 'react-native';
-import React, { useCallback, useEffect } from 'react';
+import {
+  Animated,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LayoutGrid, ShieldCheck } from 'lucide-react-native';
 import { useSession } from '../store/session';
 import { COLORS } from '../constants/colors';
+
+function AnimatedSplashScreen() {
+  const scaleAnim = useRef(new Animated.Value(0.92)).current;
+  const pulseAnim = useRef(new Animated.Value(0.6)).current;
+
+  useEffect(() => {
+    const loopAnim = Animated.loop(
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(scaleAnim, {
+            toValue: 1.06,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scaleAnim, {
+            toValue: 0.92,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 0.6,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+        ]),
+      ]),
+    );
+    loopAnim.start();
+    return () => loopAnim.stop();
+  }, [scaleAnim, pulseAnim]);
+
+  return (
+    <SafeAreaProvider>
+      <RNStatusBar barStyle="light-content" />
+      <View style={styles.splashScreen}>
+        <Animated.View style={[styles.logoContainer, { transform: [{ scale: scaleAnim }] }]}>
+          <View style={styles.logoGlow} />
+          <View style={styles.logoBox}>
+            <LayoutGrid size={38} color="#FFFFFF" strokeWidth={2.3} />
+          </View>
+        </Animated.View>
+
+        <Text style={styles.appName}>OPS Report</Text>
+        <Text style={styles.appTagline}>Sistem Informasi Operasional Terpadu</Text>
+
+        <Animated.View style={[styles.loadingBadge, { opacity: pulseAnim }]}>
+          <ShieldCheck size={14} color="#34D399" strokeWidth={2.2} />
+          <Text style={styles.loadingBadgeText}>Memuat aplikasi…</Text>
+        </Animated.View>
+      </View>
+    </SafeAreaProvider>
+  );
+}
 
 export default function RootLayout() {
   const router = useRouter();
@@ -50,20 +117,12 @@ export default function RootLayout() {
   }, [authenticated, checking, pendingUrl, router, setPendingUrl]);
 
   if (checking) {
-    return (
-      <SafeAreaProvider>
-        <View style={styles.loading}>
-          <StatusBar barStyle="dark-content" />
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Memeriksa sesi…</Text>
-        </View>
-      </SafeAreaProvider>
-    );
+    return <AnimatedSplashScreen />;
   }
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="dark-content" />
+      <RNStatusBar barStyle="dark-content" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
         <Stack.Screen name="login" />
         <Stack.Screen name="(tabs)" />
@@ -77,15 +136,63 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  loading: {
+  splashScreen: {
     flex: 1,
+    backgroundColor: COLORS.primaryDark,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.background,
+    padding: 24,
   },
-  loadingText: {
-    marginTop: 12,
-    color: COLORS.textMuted,
-    fontSize: 14,
+  logoContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+  },
+  logoGlow: {
+    position: 'absolute',
+    width: 90,
+    height: 90,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  logoBox: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+  },
+  appName: {
+    fontSize: 27,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
+  },
+  appTagline: {
+    fontSize: 13,
+    color: '#93C5FD',
+    marginTop: 4,
+    fontWeight: '600',
+  },
+  loadingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    marginTop: 36,
+  },
+  loadingBadgeText: {
+    color: '#EFF6FF',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });

@@ -20,6 +20,7 @@ const LOCAL_STORAGE_KEYS = {
   reimbursement: '@ops_custom_reimbursement',
   request: '@ops_custom_request',
   internet: '@ops_custom_internet',
+  apiState: '@ops_cached_api_state',
 };
 
 async function loadLocalCustomItems<T>(key: string): Promise<T[]> {
@@ -107,9 +108,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     activeRequest = (async () => {
       set({ loading: true, error: null });
       try {
+        // Load custom user inputs and cached server state first
         const [
-          stateResult,
-          internetResult,
+          cachedRaw,
           localWork,
           localServer,
           localAttendance,
@@ -117,8 +118,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           localRequest,
           localInternet,
         ] = await Promise.all([
-          api.state().catch(() => null),
-          api.internetState().catch(() => null),
+          AsyncStorage.getItem(LOCAL_STORAGE_KEYS.apiState).catch(() => null),
           loadLocalCustomItems<WorkItem>(LOCAL_STORAGE_KEYS.work),
           loadLocalCustomItems<ServerReading>(LOCAL_STORAGE_KEYS.server),
           loadLocalCustomItems<AttendanceItem>(LOCAL_STORAGE_KEYS.attendance),
@@ -127,8 +127,50 @@ export const useAppStore = create<AppState>((set, get) => ({
           loadLocalCustomItems<InternetEntry>(LOCAL_STORAGE_KEYS.internet),
         ]);
 
-        const state = stateResult;
-        const internet = internetResult;
+        let cachedState: ApiState | null = null;
+        if (cachedRaw) {
+          try {
+            cachedState = JSON.parse(cachedRaw) as ApiState;
+          } catch {
+            cachedState = null;
+          }
+        }
+
+        // Populating state from local cache immediately so stats are never 0
+        if (cachedState) {
+          const cachedNormalized = normalizeState(cachedState, get().internet);
+          set({
+            state: cachedState,
+            normalized: {
+              ...cachedNormalized,
+              work: [...localWork, ...cachedNormalized.work],
+              server: [...localServer, ...cachedNormalized.server],
+              attendance: [...localAttendance, ...cachedNormalized.attendance],
+              reimbursement: [...localReimbursement, ...cachedNormalized.reimbursement],
+              items: [...localRequest, ...cachedNormalized.items],
+              internet: [...localInternet, ...cachedNormalized.internet],
+            },
+            customWork: localWork,
+            customServer: localServer,
+            customAttendance: localAttendance,
+            customReimbursement: localReimbursement,
+            customRequest: localRequest,
+            customInternet: localInternet,
+          });
+        }
+
+        // Fetch fresh state from API server
+        const [stateResult, internetResult] = await Promise.all([
+          api.state().catch(() => null),
+          api.internetState().catch(() => null),
+        ]);
+
+        const state = stateResult ?? cachedState ?? get().state;
+        const internet = internetResult ?? get().internet;
+
+        if (stateResult) {
+          await AsyncStorage.setItem(LOCAL_STORAGE_KEYS.apiState, JSON.stringify(stateResult));
+        }
 
         const baseNormalized = normalizeState(state, internet);
 
@@ -153,7 +195,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           customRequest: localRequest,
           customInternet: localInternet,
           hasLoaded: true,
-          error: null,
+          error: stateResult ? null : (cachedState ? 'Menggunakan data tersimpan (offline).' : 'Server tidak dapat dijangkau.'),
           lastSyncedAt: new Date().toISOString(),
         });
       } catch (error) {
