@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Alert, Share } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import React, { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { ArrowLeft, Edit3, Printer } from 'lucide-react-native';
 import { Card, EmptyState, FormModal } from '../../components';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
+import { printReport } from '../../services/printer';
 import { COLORS } from '../../constants/colors';
 
 function DetailField({ label, value }: { label: string; value: string }) {
@@ -34,46 +35,6 @@ export default function DetailScreen() {
   const work = normalized?.work ?? [];
   const reimbursement = normalized?.reimbursement ?? [];
   const items = normalized?.items ?? [];
-
-  const handlePrint = async (title: string, contentHtml: string, textSummary: string) => {
-    try {
-      const Print = await import('expo-print');
-      if (Print && typeof Print.printAsync === 'function') {
-        await Print.printAsync({
-          html: `
-            <html>
-              <head>
-                <style>
-                  body { font-family: Helvetica, Arial, sans-serif; padding: 24px; color: #0F172A; }
-                  h1 { font-size: 20px; border-bottom: 2px solid #0F62FE; padding-bottom: 8px; margin-bottom: 16px; }
-                  .row { margin-bottom: 12px; border-bottom: 1px solid #E2E8F0; padding-bottom: 8px; }
-                  .label { font-size: 11px; font-weight: bold; color: #64748B; text-transform: uppercase; }
-                  .value { font-size: 14px; margin-top: 4px; font-weight: 600; }
-                </style>
-              </head>
-              <body>
-                <h1>OPS Report - ${title}</h1>
-                ${contentHtml}
-                <p style="margin-top: 30px; font-size: 10px; color: #94A3B8;">Dicetak dari OPS Report Mobile · sisops-bsi.site</p>
-              </body>
-            </html>
-          `,
-        });
-        return;
-      }
-    } catch {
-      // Fallback if native ExpoPrint is not compiled into active client
-    }
-
-    try {
-      await Share.share({
-        title: `OPS Report - ${title}`,
-        message: `*OPS Report - ${title}*\n\n${textSummary}\n\n_sisops-bsi.site_`,
-      });
-    } catch {
-      Alert.alert('Cetak / Bagikan', 'Gagal membagikan atau mencetak dokumen.');
-    }
-  };
 
   const header = (title: string, onEdit?: () => void, onPrint?: () => void) => (
     <View style={styles.header}>
@@ -114,7 +75,7 @@ export default function DetailScreen() {
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-          {header('Detail Absensi', undefined, () => handlePrint('Absensi Karyawan', printHtml, textSummary))}
+          {header('Detail Absensi', undefined, () => void printReport('Absensi Karyawan', printHtml, textSummary))}
           <Card padding={18}>
             <DetailField label="Nama Karyawan" value={item.name} />
             <DetailField label="Tanggal" value={item.date} />
@@ -143,7 +104,7 @@ export default function DetailScreen() {
           {header(
             'Detail Laporan',
             () => setEditModalVisible(true),
-            () => handlePrint('Laporan Pekerjaan', printHtml, textSummary),
+            () => void printReport('Laporan Pekerjaan', printHtml, textSummary),
           )}
           <Card padding={18}>
             <DetailField label="Judul Pekerjaan" value={item.title} />
@@ -200,7 +161,7 @@ export default function DetailScreen() {
           {header(
             'Detail Reimbursement',
             () => setEditModalVisible(true),
-            () => handlePrint('Reimbursement', printHtml, textSummary),
+            () => void printReport('Reimbursement', printHtml, textSummary),
           )}
           <Card padding={18}>
             <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
@@ -258,7 +219,7 @@ export default function DetailScreen() {
           {header(
             'Detail Pengajuan Barang',
             () => setEditModalVisible(true),
-            () => handlePrint('Pengajuan Barang', printHtml, textSummary),
+            () => void printReport('Pengajuan Barang', printHtml, textSummary),
           )}
           <Card padding={18}>
             <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
