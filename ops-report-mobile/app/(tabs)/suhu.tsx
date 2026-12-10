@@ -8,10 +8,11 @@ import {
 } from 'react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertTriangle, CheckCircle2, Droplets, Thermometer } from 'lucide-react-native';
-import { Card, EmptyState, FilterChips, ListItem, SectionHeader, SyncButton } from '../../components';
+import { AlertTriangle, CheckCircle2, Droplets, Plus, Thermometer } from 'lucide-react-native';
+import { Card, EmptyState, FilterChips, FormModal, ListItem, SectionHeader, SyncButton } from '../../components';
 import { COLORS } from '../../constants/colors';
 import { useAppState } from '../../hooks/useAppState';
+import { useAppStore } from '../../store/state';
 import type { ServerReading } from '../../services/api';
 
 const ROOMS = ['Lantai 5', 'R.610 Kaca'];
@@ -20,8 +21,10 @@ const PAGE_SIZE = 40;
 
 export default function SuhuScreen() {
   const { normalized, loading, syncingServer, error, syncNotice, refresh, syncSheets } = useAppState();
+  const addServerReading = useAppStore((state) => state.addServerReading);
   const [roomFilter, setRoomFilter] = useState('Semua');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [modalVisible, setModalVisible] = useState(false);
 
   const sync = normalized?.temperatureSync as Record<string, unknown> | null;
   const rows = useMemo(() => normalized?.server ?? [], [normalized?.server]);
@@ -52,6 +55,21 @@ export default function SuhuScreen() {
   const onRefresh = useCallback(() => {
     void refresh();
   }, [refresh]);
+
+  const handleAddSubmit = async (data: Record<string, string>) => {
+    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const formattedTemp = data.temperature.includes('°C') ? data.temperature : `${data.temperature}°C`;
+    const formattedHumidity = data.humidity ? (data.humidity.includes('%') ? data.humidity : `${data.humidity}%`) : '50%';
+    await addServerReading({
+      room: data.room || 'Lantai 5',
+      temperature: formattedTemp,
+      humidity: formattedHumidity,
+      status: data.status || 'Normal',
+      paraf: data.paraf || 'Admin',
+      date: data.date,
+      time: timeStr,
+    });
+  };
 
   const renderItem = useCallback(({ item }: { item: ServerReading }) => {
     const title = item.hasReading
@@ -88,6 +106,14 @@ export default function SuhuScreen() {
             Monitoring ruang Lantai 5 & R.610 Kaca
           </Text>
         </View>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => setModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
+          <Text style={styles.addBtnText}>Input</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.heroGrid}>
@@ -249,6 +275,34 @@ export default function SuhuScreen() {
         }
         contentContainerStyle={styles.content}
       />
+
+      <FormModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSubmit={handleAddSubmit}
+        title="Input Pembacaan Suhu Server"
+        subtitle="Formulir pencatatan suhu & kelembapan ruang server"
+        fields={[
+          {
+            key: 'room',
+            label: 'Pilih Ruangan',
+            type: 'chip',
+            chipOptions: ['Lantai 5', 'R.610 Kaca'],
+            initialValue: 'Lantai 5',
+          },
+          { key: 'temperature', label: 'Nilai Suhu (°C)', placeholder: 'Contoh: 22.5', keyboardType: 'numeric', required: true },
+          { key: 'humidity', label: 'Kelembapan (%)', placeholder: 'Contoh: 55%', keyboardType: 'numeric' },
+          {
+            key: 'status',
+            label: 'Status Pembacaan',
+            type: 'chip',
+            chipOptions: ['Normal', 'Abnormal'],
+            initialValue: 'Normal',
+          },
+          { key: 'paraf', label: 'Paraf / Petugas', placeholder: 'Nama/Paraf pencatat', initialValue: 'Admin' },
+          { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -272,6 +326,16 @@ const styles = StyleSheet.create({
   titleTextWrap: { flex: 1 },
   title: { fontSize: 25, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
   subtitle: { fontSize: 13.5, color: COLORS.textMuted, marginTop: 2 },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   heroGrid: { flexDirection: 'row', gap: 12, marginBottom: 20 },
   roomCard: { flex: 1 },
   roomTopRow: {

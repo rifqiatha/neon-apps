@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="ops-report-build" content="2026.12.05-r51" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6bff'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial' font-size='28' font-weight='700' fill='white'%3EOR%3C/text%3E%3C/svg%3E" />
+  <title>OPS Report — Bangun Tjipta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261202-r15" />
+  <link rel="stylesheet" href="image-resize.css" />
+  <link rel="stylesheet" href="operational-import.css" />
+  <link rel="stylesheet" href="data-controls.css" />
+  <link rel="stylesheet" href="expenses-academy.css?v=20261205-r51" />
+  <link rel="stylesheet" href="print-workflows.css?v=20261202-r15" />
+  <link rel="stylesheet" href="erp-workspace.css" />
+  <link rel="stylesheet" href="erp-final-fixes.css" />
+  <link rel="stylesheet" href="login-experience.css?v=20261205-r51" />
+  <link rel="stylesheet" href="login-media-library.css?v=20261202-r26" />
+  <link rel="stylesheet" href="responsive.css?v=20261202-r15" />
+  <link rel="stylesheet" href="internet-report.css?v=20261124-v2" />
+  <link rel="stylesheet" href="record-actions.css?v=20261124-v2" />
+  <link rel="stylesheet" href="deployment-fixes.css?v=20261202-r15" />
+  <style>
+    /* Pulihkan tampilan admin sebelum app.js yang besar selesai diproses.
+       Ini menghilangkan kilatan halaman login saat tab/server dimuat ulang. */
+    html.ops-session-restored #login{display:none!important}
+    html.ops-session-restored #app{display:flex!important}
+    html.ops-session-restored body{block-size:auto!important;overflow:auto!important}
+    /* Jangan tampilkan struktur halaman dasar saat JavaScript versi terbaru
+       masih dimuat. Ini mencegah kilatan UI lama setelah reload/deploy. */
+    html.ops-session-restored:not(.ops-ui-ready) #app{visibility:hidden!important}
+  </style>
+  <script>
+    (function () {
+      var sessionKey='ops-report-session', pauseKey='ops-report-local-login-paused';
+      try {
+        if (localStorage.getItem(pauseKey)==='1') return;
+        var stored=JSON.parse(localStorage.getItem(sessionKey)||'null');
+        if (!stored || !stored.username) return;
+        sessionStorage.setItem('opsAuth',JSON.stringify(stored));
+        document.documentElement.classList.add('ops-session-restored');
+      } catch (_) { /* Penyimpanan browser tidak tersedia: tampilkan login. */ }
+    }());
+  </script>
+</head>
+<body>
+  <div id="login" class="login-wrap">
+    <section class="login-card">
+      <div class="brand-mark">OR</div>
+      <p class="eyebrow">BANGUN TJIPTA · INTERNAL</p><h1>OPS Report</h1>
+      <p class="muted">Pusat laporan operasional harian dan bulanan.</p>
+      <label>Email admin<input id="email" type="email" value="admin@banguntjipta.co.id"></label>
+      <label>Kata sandi<input id="password" type="password" value="admin123"></label>
+      <button id="loginBtn" class="primary wide">Masuk ke dashboard</button>
+      <p class="hint">Demo: gunakan kredensial yang sudah terisi. Untuk produksi, aktifkan Cloudflare Access pada Pengaturan.</p>
+    </section>
+  </div>
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="logo"><span class="logo-icon">OR</span><span>OPS<span class="accent">Report</span></span></div>
+      <nav>
+        <button class="nav active" data-page="dashboard"><i>⌂</i>Ringkasan</button>
+        <button class="nav" data-page="attendance"><i>◷</i>Absensi</button>
+        <button class="nav" data-page="work"><i>✓</i>Laporan pekerjaan</button>
+        <button class="nav" data-page="server"><i>◉</i>Suhu server</button>
+        <button class="nav" data-page="reimburse"><i>Rp</i>Reimbursement</button>
+        <button class="nav" data-page="request"><i>□</i>Pengajuan barang</button>
+      </nav>
+      <div class="side-bottom"><button class="nav" data-page="settings"><i>⚙</i>Pengaturan</button><button class="nav" id="logout"><i>↪</i>Keluar</button></div>
+    </aside>
+    <main>
+      <header><div><p class="eyebrow" id="crumb">OVERVIEW</p><h2 id="pageTitle">Selamat pagi, Rifqi</h2></div><div class="top-actions"><button class="icon-btn" id="printAll" title="Cetak" hidden aria-hidden="true" tabindex="-1">⎙</button><div class="avatar">RA</div></div></header>
+      <section id="dashboard" class="page active-page">
+        <div class="hero"><div><p>November 2026</p><h3>Operasional terkendali.</h3><span>Semua laporan utama siap ditinjau hari ini.</span></div><button class="light-btn" data-new="work">+ Buat laporan</button></div>
+        <div class="stats"><article><span class="stat-icon blue">◷</span><div><b id="presentNum">18</b><small>Hadir hari ini</small></div><em class="up">↑ 6%</em></article><article><span class="stat-icon orange">✓</span><div><b id="workNum">12</b><small>Pekerjaan selesai</small></div><em class="up">↑ 12%</em></article><article><span class="stat-icon green">◉</span><div><b id="serverNum">24°C</b><small>Suhu server</small></div><em class="ok">Normal</em></article><article><span class="stat-icon purple">Rp</span><div><b id="reimNum">3</b><small>Reimbursement</small></div><em class="wait">Menunggu</em></article></div>
+        <div class="grid-two"><section class="panel"><div class="panel-head"><div><h3>Aktivitas terbaru</h3><p>Laporan operasional hari ini</p></div><button class="text-btn" data-page="work">Lihat semua</button></div><div id="activity" class="activity"></div></section><section class="panel"><div class="panel-head"><div><h3>Status suhu ruang server</h3><p>Pembaruan terakhir 09:15 WIB</p></div><span class="badge good">Normal</span></div><div class="temperature"><div class="ring"><strong>24°</strong><span>Celsius</span></div><div><b>Server room lantai 5</b><p>Kelembaban 48% · Batas aman 18–27°C</p><div class="progress"><span style="width:62%"></span></div></div></div><button class="outline wide" data-page="server">Lihat riwayat suhu</button></section></div>
+      </section>
+      <section id="attendance" class="page report-page" data-module="attendance"><div class="section-title"><div><h3>Absensi harian</h3><p>Impor atau catat kehadiran karyawan</p></div><div><button class="outline import">⇧ Impor Excel/CSV<input type="file" accept=".csv,.xls,.xlsx"></button><button class="primary add">+ Catat absensi</button></div></div><div class="filter"><input placeholder="Cari nama karyawan..." class="search"><select><option>November 2026</option></select></div><div class="table-wrap"><table><thead><tr><th>Nama</th><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Status</th></tr></thead><tbody id="attendanceRows"></tbody></table></div></section>
+      <section id="work" class="page report-page" data-module="work"><div class="section-title"><div><h3>Laporan pekerjaan</h3><p>Format mengikuti log pekerjaan bulanan Anda</p></div><button class="primary add">+ Laporan pekerjaan</button></div><div class="filter"><input placeholder="Cari judul / kategori..." class="search"><select><option>Semua kategori</option><option>IP-PBX</option><option>Lain-lain</option></select><select><option>November 2026</option></select></div><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Judul</th><th>Detail permasalahan</th><th>Solusi</th><th></th></tr></thead><tbody id="workRows"></tbody></table></div></section>
+      <section id="server" class="page report-page" data-module="server"><div class="section-title"><div><h3>Pengecekan suhu server</h3><p>Ruang lantai 5 & R.610 Kaca</p></div><div><button class="outline" data-print="server-lantai5">⎙ Cetak Lantai 5</button><button class="outline" data-print="server-r610">⎙ Cetak R.610 Kaca</button><label class="outline photo-import" id="scanTemperaturePhoto">▣ Unggah foto R.610 Kaca<input type="file" accept="image/*" capture="environment" hidden></label><label class="outline photo-import" id="uploadLantai5">▣ Impor data digital Lantai 5<input type="file" accept="image/*" hidden></label><button class="primary add">+ Catat pemeriksaan</button></div></div><p class="temperature-upload-hint">Gunakan foto alat ukur untuk <b>R.610 Kaca</b> atau screenshot/data digital untuk <b>Lantai 5</b>. Hasil dibaca sebagai draf dan dapat diperiksa sebelum disimpan.</p><div class="server-cards"><article class="server-card"><div><span class="dot"></span><b>Lantai 5</b><small>Terakhir diperiksa 09:15</small></div><strong>24°C</strong><em>Normal</em></article><article class="server-card"><div><span class="dot"></span><b>R.610 Kaca</b><small>Terakhir diperiksa 09:18</small></div><strong>23°C</strong><em>Normal</em></article></div><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Ruangan</th><th>Jam</th><th>Suhu</th><th>Kelembaban</th><th>Keterangan</th><th>Paraf</th></tr></thead><tbody id="serverRows"></tbody></table></div></section>
+      <section id="reimburse" class="page report-page" data-module="reimburse"><div class="section-title"><div><h3>Pengajuan reimbursement</h3><p>Kelola tagihan dan persetujuan</p></div><button class="primary add">+ Buat pengajuan</button></div><div class="table-wrap"><table><thead><tr><th>No.</th><th>Tanggal</th><th>Pemohon</th><th>Keterangan</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody id="reimburseRows"></tbody></table></div></section>
+      <section id="request" class="page report-page" data-module="request"><div class="section-title"><div><h3>Pengajuan barang</h3><p>Permintaan kebutuhan operasional</p></div><button class="primary add">+ Ajukan barang</button></div><div class="table-wrap"><table><thead><tr><th>No.</th><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Keperluan</th><th>Status</th><th></th></tr></thead><tbody id="requestRows"></tbody></table></div></section>
+      <section id="monthly" class="page report-page"><div class="section-title"><div><h3>Laporan bulanan</h3><p>Rekap otomatis dari catatan suhu server dan pekerjaan</p></div><button class="primary" id="monthlyPrint">⎙ Cetak laporan bulanan</button></div><div class="monthly-tabs"><button class="active" data-month-view="temperature">Pengecekan suhu server</button><button data-month-view="worklog">Laporan pekerjaan</button></div><div id="monthlyTemperature" class="monthly-sheet"><div class="sheet-title"><h2>Pengecekan Bulanan Suhu Ruang Server</h2><p id="sheetPeriod">November 2026</p></div><div class="sheet-subtitle">Lantai 5 & R.610 Kaca · Suhu ideal 18°C–27°C</div><div class="monthly-table-wrap"><table class="monthly-table"><thead><tr><th>No.</th><th>Tanggal</th><th>Hari / Tanggal</th><th>Jam</th><th>Suhu<br><small>(Low 18°C · High 27°C)</small></th><th>Kelembaban</th><th colspan="2">Keterangan</th><th>Paraf</th></tr><tr><th colspan="6"></th><th>Normal</th><th>Abnormal</th><th></th></tr></thead><tbody id="monthlyTemperatureRows"></tbody></table></div><div class="monthly-notes"><div><b>Catatan</b><ol id="monthlyNotes"><li>—</li><li>—</li><li>—</li></ol></div><div><b>Pengecekan di Server</b><span>Rifqi Muhammad A</span><small>Tgl: ................................</small></div><div><b>Approval</b><span>Yuna Sukmana</span><small>Tgl: ................................</small></div></div></div><div id="monthlyWork" class="monthly-sheet hidden"><div class="sheet-title"><h2>Laporan Pekerjaan Bulanan</h2><p>November 2026</p></div><div class="monthly-table-wrap"><table class="monthly-table"><thead><tr><th>Bulan</th><th>Tanggal</th><th>Kategori</th><th>Judul</th><th>Detail Permasalahan</th><th>Solusi</th></tr></thead><tbody id="monthlyWorkRows"></tbody></table></div><div class="monthly-notes work-note"><b>Catatan</b><p>Data ini tersinkron otomatis dari menu Laporan Pekerjaan. Perbaikan dilakukan melalui tombol Edit pada data asal.</p></div></div></section>
+      <section id="settings" class="page report-page"><div class="section-title"><div><h3>Pengaturan & integrasi</h3><p>Siapkan koneksi produksi secara aman</p></div></div><div class="settings-grid"><section class="panel"><h3>Keamanan admin</h3><p>Gunakan Cloudflare Access untuk autentikasi sebelum halaman dashboard dimuat.</p><div class="setting-row"><span>Cloudflare Access</span><span class="badge warn">Perlu dikonfigurasi</span></div><button class="outline" data-copy="CF_ACCESS_TEAM_DOMAIN">Salin panduan konfigurasi</button></section><section class="panel"><h3>GitHub</h3><p>Hubungkan repositori untuk deployment otomatis dari branch <code>main</code>.</p><div class="setting-row"><span>Status koneksi</span><span class="badge warn">Belum terhubung</span></div><button class="outline" data-copy="github">Siapkan GitHub Actions</button></section><section class="panel"><h3>CasaOS</h3><p>Simpan URL dan API token melalui environment variable, bukan di browser.</p><div class="setting-row"><span>Endpoint</span><span class="badge neutral">Belum diisi</span></div><button class="outline" data-copy="CASAOS_API_URL">Lihat variable yang diperlukan</button></section></div></section>
+    </main>
+  </div>
+  <div id="modal" class="modal hidden"><div class="modal-card"><button class="close">×</button><p class="eyebrow">ENTRI BARU</p><h3 id="modalTitle">Buat laporan</h3><div id="formFields"></div><button class="primary wide" id="saveEntry">Simpan laporan</button></div></div>
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js?v=20261205-r51"></script>
+  <script src="expenses-academy.js?v=20261205-r51"></script>
+  <script src="responsive.js?v=20261202-r15"></script>
+  <script src="ui-cleanup.js?v=20261123-server-actions-v1"></script>
+  <script src="internet-report.js?v=20261126-qa-v7"></script>
+  <script src="record-actions.js?v=20261124-v3"></script>
+  <!-- Pembaca Excel dimuat saat pengguna memilih file, bukan saat dashboard dibuka. -->
+</body></html>

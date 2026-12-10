@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -15,6 +15,7 @@ import {
   Clock3,
   CreditCard,
   Inbox,
+  PlusCircle,
   RefreshCw,
   Thermometer,
   UserCheck,
@@ -22,7 +23,8 @@ import {
   Wifi,
 } from 'lucide-react-native';
 import { useAppState } from '../../hooks/useAppState';
-import { Card, EmptyState, ListItem, SectionHeader, StatCard } from '../../components';
+import { useAppStore } from '../../store/state';
+import { Card, EmptyState, FormModal, ListItem, SectionHeader, StatCard } from '../../components';
 import { COLORS } from '../../constants/colors';
 
 const ROOMS = ['Lantai 5', 'R.610 Kaca'];
@@ -30,6 +32,9 @@ const ROOMS = ['Lantai 5', 'R.610 Kaca'];
 export default function RingkasanScreen() {
   const router = useRouter();
   const { normalized, loading, error, refresh, lastSyncedAt } = useAppState();
+  const addWorkItem = useAppStore((state) => state.addWorkItem);
+  const [modalVisible, setModalVisible] = useState(false);
+
   const onRefresh = useCallback(() => {
     void refresh();
   }, [refresh]);
@@ -69,6 +74,16 @@ export default function RingkasanScreen() {
       ? new Date(lastSyncedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
       : null;
 
+  const handleAddWorkSubmit = async (data: Record<string, string>) => {
+    await addWorkItem({
+      title: data.title,
+      category: data.category || 'Pemeliharaan',
+      problem: data.problem || '—',
+      solution: data.solution || '—',
+      date: data.date,
+    });
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView
@@ -105,6 +120,15 @@ export default function RingkasanScreen() {
           <Text style={styles.subtitle}>
             Ringkasan operasional terhubung ke sisops-bsi.site
           </Text>
+
+          <TouchableOpacity
+            style={styles.heroAddBtn}
+            onPress={() => setModalVisible(true)}
+            activeOpacity={0.85}
+          >
+            <PlusCircle size={18} color={COLORS.primary} strokeWidth={2.3} />
+            <Text style={styles.heroAddBtnText}>+ Input Laporan Baru</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.statsGrid}>
@@ -179,7 +203,7 @@ export default function RingkasanScreen() {
           })}
         </View>
 
-        <SectionHeader title="Akses Cepat" />
+        <SectionHeader title="Akses Cepat Modul" />
         <View style={styles.quickGrid}>
           <TouchableOpacity
             style={styles.quickCard}
@@ -276,6 +300,27 @@ export default function RingkasanScreen() {
           </View>
         ) : null}
       </ScrollView>
+
+      <FormModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSubmit={handleAddWorkSubmit}
+        title="Input Laporan Pekerjaan Baru"
+        subtitle="Tambahkan catatan aktivitas pekerjaan harian"
+        fields={[
+          { key: 'title', label: 'Judul Pekerjaan', placeholder: 'Contoh: Pemeliharaan Router Lantai 5', required: true },
+          {
+            key: 'category',
+            label: 'Kategori Pekerjaan',
+            type: 'chip',
+            chipOptions: ['Pemeliharaan', 'Perbaikan', 'Pemasangan', 'Monitoring', 'Lain-lain'],
+            initialValue: 'Pemeliharaan',
+          },
+          { key: 'problem', label: 'Detail Masalah / Kendala', placeholder: 'Jelaskan kendala jika ada...', multiline: true },
+          { key: 'solution', label: 'Solusi / Tindak Lanjut', placeholder: 'Langkah penyelesaian...', multiline: true },
+          { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -324,6 +369,17 @@ const styles = StyleSheet.create({
   refreshChipText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   title: { color: '#FFFFFF', fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
   subtitle: { color: '#DBEAFE', fontSize: 13, lineHeight: 19, marginTop: 4 },
+  heroAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingVertical: 10,
+    marginTop: 16,
+  },
+  heroAddBtnText: { color: COLORS.primary, fontSize: 13.5, fontWeight: '800' },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

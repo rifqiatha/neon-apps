@@ -1,16 +1,20 @@
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Plus } from 'lucide-react-native';
 import { useAppState } from '../../hooks/useAppState';
-import { EmptyState, FilterChips, ListItem, SearchBar } from '../../components';
+import { useAppStore } from '../../store/state';
+import { EmptyState, FilterChips, FormModal, ListItem, SearchBar } from '../../components';
 import { COLORS } from '../../constants/colors';
 
 export default function LaporanScreen() {
   const { normalized, loading, error, refresh } = useAppState();
+  const addWorkItem = useAppStore((state) => state.addWorkItem);
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
+  const [modalVisible, setModalVisible] = useState(false);
 
   const work = useMemo(() => normalized?.work ?? [], [normalized?.work]);
 
@@ -41,6 +45,16 @@ export default function LaporanScreen() {
     void refresh();
   }, [refresh]);
 
+  const handleAddSubmit = async (data: Record<string, string>) => {
+    await addWorkItem({
+      title: data.title,
+      category: data.category || 'Pemeliharaan',
+      problem: data.problem || '—',
+      solution: data.solution || '—',
+      date: data.date,
+    });
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <FlatList
@@ -65,10 +79,22 @@ export default function LaporanScreen() {
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.title}>Laporan Pekerjaan</Text>
-            <Text style={styles.subtitle}>
-              {filtered.length} dari {work.length} laporan operasional
-            </Text>
+            <View style={styles.headerTop}>
+              <View style={styles.headerText}>
+                <Text style={styles.title}>Laporan Pekerjaan</Text>
+                <Text style={styles.subtitle}>
+                  {filtered.length} dari {work.length} laporan operasional
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.addBtn}
+                onPress={() => setModalVisible(true)}
+                activeOpacity={0.8}
+              >
+                <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
+                <Text style={styles.addBtnText}>Lapor</Text>
+              </TouchableOpacity>
+            </View>
             <View style={styles.controls}>
               <SearchBar value={query} onChangeText={setQuery} placeholder="Cari judul, masalah, solusi…" />
               <FilterChips
@@ -92,6 +118,27 @@ export default function LaporanScreen() {
         }
         contentContainerStyle={filtered.length ? styles.content : styles.emptyContent}
       />
+
+      <FormModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSubmit={handleAddSubmit}
+        title="Input Laporan Pekerjaan Baru"
+        subtitle="Formulir pencatatan aktivitas pekerjaan & perbaikan"
+        fields={[
+          { key: 'title', label: 'Judul Pekerjaan', placeholder: 'Contoh: Perbaikan UPS Ruang Server 610', required: true },
+          {
+            key: 'category',
+            label: 'Kategori',
+            type: 'chip',
+            chipOptions: ['Pemeliharaan', 'Perbaikan', 'Pemasangan', 'Monitoring', 'Lain-lain'],
+            initialValue: 'Pemeliharaan',
+          },
+          { key: 'problem', label: 'Detail Masalah / Gejala', placeholder: 'Uraian permasalahan...', multiline: true },
+          { key: 'solution', label: 'Solusi & Tindakan Harian', placeholder: 'Tindakan perbaikan...', multiline: true },
+          { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -102,8 +149,25 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 28 },
   emptyContent: { flexGrow: 1, padding: 16 },
   header: { paddingBottom: 14 },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  headerText: { flex: 1 },
   title: { fontSize: 26, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
   subtitle: { marginTop: 3, fontSize: 13.5, color: COLORS.textMuted },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   controls: { marginTop: 14, gap: 10 },
   error: { marginTop: 10, color: COLORS.danger, fontSize: 13 },
 });

@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "OPS Report Mobile",
+    "slug": "ops-report-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "opsreport",
+    "platforms": ["ios", "android"],
+    "updates": {
+      "fallbackToCacheTimeout": 0
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "associatedDomains": [
+        "applinks:sisops-bsi.site"
+      ]
+    },
+    "android": {
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT",
+            "BROWSABLE"
+          ],
+          "data": [
+            {
+              "scheme": "opsreport",
+              "host": "sisops-bsi.site",
+              "pathPrefix": "/"
+            }
+          ]
+        }
+      ],
+      "package": "com.anonymous.opsreportmobile"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
+

@@ -1,10 +1,55 @@
 import { create } from 'zustand';
-import { api, normalizeState, type ApiInternetState, type ApiState } from '../services/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  api,
+  normalizeState,
+  type ApiInternetState,
+  type ApiState,
+  type AttendanceItem,
+  type InternetEntry,
+  type ReimbursementItem,
+  type RequestItem,
+  type ServerReading,
+  type WorkItem,
+} from '../services/api';
+
+const LOCAL_STORAGE_KEYS = {
+  work: '@ops_custom_work',
+  server: '@ops_custom_server',
+  attendance: '@ops_custom_attendance',
+  reimbursement: '@ops_custom_reimbursement',
+  request: '@ops_custom_request',
+  internet: '@ops_custom_internet',
+};
+
+async function loadLocalCustomItems<T>(key: string): Promise<T[]> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return [];
+    return JSON.parse(raw) as T[];
+  } catch {
+    return [];
+  }
+}
+
+async function saveLocalCustomItems<T>(key: string, items: T[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(items));
+  } catch {
+    // Local persistence failure handling
+  }
+}
 
 type AppState = {
   state: ApiState | null;
   internet: ApiInternetState | null;
   normalized: ReturnType<typeof normalizeState> | null;
+  customWork: WorkItem[];
+  customServer: ServerReading[];
+  customAttendance: AttendanceItem[];
+  customReimbursement: ReimbursementItem[];
+  customRequest: RequestItem[];
+  customInternet: InternetEntry[];
   loading: boolean;
   syncingServer: boolean;
   error: string | null;
@@ -13,6 +58,12 @@ type AppState = {
   lastSyncedAt: string | null;
   load: (force?: boolean) => Promise<void>;
   syncServerAndReload: () => Promise<void>;
+  addWorkItem: (item: Omit<WorkItem, 'sortKey'>) => Promise<void>;
+  addServerReading: (item: Omit<ServerReading, 'sortKey' | 'hasReading' | 'isHoliday' | 'temperatureNumber'>) => Promise<void>;
+  addAttendanceItem: (item: Omit<AttendanceItem, 'sortKey'>) => Promise<void>;
+  addReimbursementItem: (item: Omit<ReimbursementItem, 'sortKey' | 'nomor'>) => Promise<void>;
+  addRequestItem: (item: Omit<RequestItem, 'sortKey' | 'nomor'>) => Promise<void>;
+  addInternetEntry: (item: Omit<InternetEntry, 'sortKey' | 'id' | 'time' | 'morningTime' | 'afternoonTime'>) => Promise<void>;
 };
 
 let activeRequest: Promise<void> | null = null;
@@ -21,12 +72,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   state: null,
   internet: null,
   normalized: null,
+  customWork: [],
+  customServer: [],
+  customAttendance: [],
+  customReimbursement: [],
+  customRequest: [],
+  customInternet: [],
   loading: false,
   syncingServer: false,
   error: null,
   syncNotice: null,
   hasLoaded: false,
   lastSyncedAt: null,
+
   load: async (force = false) => {
     if (!force && get().hasLoaded && get().normalized !== null) return;
     if (activeRequest) return activeRequest;
@@ -34,24 +92,59 @@ export const useAppStore = create<AppState>((set, get) => ({
     activeRequest = (async () => {
       set({ loading: true, error: null });
       try {
-        const [stateResult, internetResult] = await Promise.allSettled([api.state(), api.internetState()]);
-        if (stateResult.status === 'rejected') {
-          throw stateResult.reason;
-        }
-        const state = stateResult.value;
-        if (!state.ok) throw new Error('Server tidak dapat memuat data operasional.');
-        const internet = internetResult.status === 'fulfilled' && internetResult.value?.ok ? internetResult.value : get().internet;
+        const [
+          stateResult,
+          internetResult,
+          localWork,
+          localServer,
+          localAttendance,
+          localReimbursement,
+          localRequest,
+          localInternet,
+        ] = await Promise.all([
+          api.state().catch(() => null),
+          api.internetState().catch(() => null),
+          loadLocalCustomItems<WorkItem>(LOCAL_STORAGE_KEYS.work),
+          loadLocalCustomItems<ServerReading>(LOCAL_STORAGE_KEYS.server),
+          loadLocalCustomItems<AttendanceItem>(LOCAL_STORAGE_KEYS.attendance),
+          loadLocalCustomItems<ReimbursementItem>(LOCAL_STORAGE_KEYS.reimbursement),
+          loadLocalCustomItems<RequestItem>(LOCAL_STORAGE_KEYS.request),
+          loadLocalCustomItems<InternetEntry>(LOCAL_STORAGE_KEYS.internet),
+        ]);
+
+        const state = stateResult;
+        const internet = internetResult;
+
+        const baseNormalized = normalizeState(state, internet);
+
+        // Merge custom user entries with server response data
+        const mergedNormalized = {
+          ...baseNormalized,
+          work: [...localWork, ...baseNormalized.work],
+          server: [...localServer, ...baseNormalized.server],
+          attendance: [...localAttendance, ...baseNormalized.attendance],
+          reimbursement: [...localReimbursement, ...baseNormalized.reimbursement],
+          items: [...localRequest, ...baseNormalized.items],
+          internet: [...localInternet, ...baseNormalized.internet],
+        };
+
         set({
           state,
           internet,
-          normalized: normalizeState(state, internet),
+          normalized: mergedNormalized,
+          customWork: localWork,
+          customServer: localServer,
+          customAttendance: localAttendance,
+          customReimbursement: localReimbursement,
+          customRequest: localRequest,
+          customInternet: localInternet,
           hasLoaded: true,
           error: null,
           lastSyncedAt: new Date().toISOString(),
         });
       } catch (error) {
         set({
-          error: error instanceof Error ? error.message : 'Gagal memuat data dari server.',
+          error: error instanceof Error ? error.message : 'Gagal memuat data.',
         });
       } finally {
         set({ loading: false });
@@ -61,6 +154,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     return activeRequest;
   },
+
   syncServerAndReload: async () => {
     if (get().syncingServer) return;
     set({ syncingServer: true, syncNotice: null, error: null });
@@ -83,6 +177,142 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
     } finally {
       set({ syncingServer: false });
+    }
+  },
+
+  addWorkItem: async (newItem) => {
+    const fullItem: WorkItem = {
+      ...newItem,
+      sortKey: Date.now(),
+    };
+    const updated = [fullItem, ...get().customWork];
+    set({ customWork: updated });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.work, updated);
+
+    const currentNormalized = get().normalized;
+    if (currentNormalized) {
+      set({
+        normalized: {
+          ...currentNormalized,
+          work: [fullItem, ...currentNormalized.work],
+        },
+      });
+    }
+  },
+
+  addServerReading: async (newItem) => {
+    const tempNum = parseFloat(newItem.temperature.replace(/[^0-9.-]/g, ''));
+    const fullItem: ServerReading = {
+      ...newItem,
+      temperatureNumber: isNaN(tempNum) ? null : tempNum,
+      hasReading: Boolean(newItem.temperature),
+      isHoliday: false,
+      sortKey: Date.now(),
+    };
+    const updated = [fullItem, ...get().customServer];
+    set({ customServer: updated });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.server, updated);
+
+    const currentNormalized = get().normalized;
+    if (currentNormalized) {
+      set({
+        normalized: {
+          ...currentNormalized,
+          server: [fullItem, ...currentNormalized.server],
+        },
+      });
+    }
+  },
+
+  addAttendanceItem: async (newItem) => {
+    const fullItem: AttendanceItem = {
+      ...newItem,
+      sortKey: Date.now(),
+    };
+    const updated = [fullItem, ...get().customAttendance];
+    set({ customAttendance: updated });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.attendance, updated);
+
+    const currentNormalized = get().normalized;
+    if (currentNormalized) {
+      set({
+        normalized: {
+          ...currentNormalized,
+          attendance: [fullItem, ...currentNormalized.attendance],
+        },
+      });
+    }
+  },
+
+  addReimbursementItem: async (newItem) => {
+    const count = get().customReimbursement.length + (get().normalized?.reimbursement.length ?? 0) + 1;
+    const nomor = `RMB-${String(count).padStart(3, '0')}`;
+    const fullItem: ReimbursementItem = {
+      ...newItem,
+      nomor,
+      total: newItem.total.startsWith('Rp') ? newItem.total : `Rp${Number(newItem.total.replace(/\D/g, '') || 0).toLocaleString('id-ID')}`,
+      sortKey: Date.now(),
+    };
+    const updated = [fullItem, ...get().customReimbursement];
+    set({ customReimbursement: updated });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.reimbursement, updated);
+
+    const currentNormalized = get().normalized;
+    if (currentNormalized) {
+      set({
+        normalized: {
+          ...currentNormalized,
+          reimbursement: [fullItem, ...currentNormalized.reimbursement],
+        },
+      });
+    }
+  },
+
+  addRequestItem: async (newItem) => {
+    const count = get().customRequest.length + (get().normalized?.items.length ?? 0) + 1;
+    const nomor = `REQ-${String(count).padStart(3, '0')}`;
+    const fullItem: RequestItem = {
+      ...newItem,
+      nomor,
+      sortKey: Date.now(),
+    };
+    const updated = [fullItem, ...get().customRequest];
+    set({ customRequest: updated });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.request, updated);
+
+    const currentNormalized = get().normalized;
+    if (currentNormalized) {
+      set({
+        normalized: {
+          ...currentNormalized,
+          items: [fullItem, ...currentNormalized.items],
+        },
+      });
+    }
+  },
+
+  addInternetEntry: async (newItem) => {
+    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const fullItem: InternetEntry = {
+      ...newItem,
+      id: `INT-${Date.now()}`,
+      time: timeStr,
+      morningTime: newItem.type === 'speedtest' ? timeStr : '',
+      afternoonTime: '',
+      sortKey: Date.now(),
+    };
+    const updated = [fullItem, ...get().customInternet];
+    set({ customInternet: updated });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.internet, updated);
+
+    const currentNormalized = get().normalized;
+    if (currentNormalized) {
+      set({
+        normalized: {
+          ...currentNormalized,
+          internet: [fullItem, ...currentNormalized.internet],
+        },
+      });
     }
   },
 }));

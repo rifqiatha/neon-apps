@@ -9,18 +9,22 @@ import {
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, CreditCard } from 'lucide-react-native';
-import { useAppState } from '../../hooks/useAppState';
-import { EmptyState, FilterChips, ListItem, SearchBar } from '../../components';
-import { COLORS } from '../../constants/colors';
+import { ArrowLeft, CreditCard, Plus } from 'lucide-react-native';
+import { useAppState } from '../hooks/useAppState';
+import { useAppStore } from '../store/state';
+import { EmptyState, FilterChips, ListItem, SearchBar } from '../components';
+import { FormModal } from '../components/FormModal';
+import { COLORS } from '../constants/colors';
 
 const STATUS_FILTERS = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak'];
 
 export default function ReimbursementScreen() {
   const router = useRouter();
   const { normalized, loading, error, refresh } = useAppState();
+  const addReimbursementItem = useAppStore((state) => state.addReimbursementItem);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [modalVisible, setModalVisible] = useState(false);
 
   const reimbursement = useMemo(
     () => normalized?.reimbursement ?? [],
@@ -49,13 +53,23 @@ export default function ReimbursementScreen() {
     void refresh();
   }, [refresh]);
 
+  const handleAddSubmit = async (data: Record<string, string>) => {
+    await addReimbursementItem({
+      nama: data.nama,
+      keterangan: data.keterangan,
+      total: data.total,
+      tanggal: data.tanggal,
+      status: data.status || 'Menunggu',
+    });
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => router.replace('/pengaturan')}
-          accessibilityLabel="Kembali ke Menu"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/pengaturan'))}
+          accessibilityLabel="Kembali"
         >
           <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
         </TouchableOpacity>
@@ -65,9 +79,14 @@ export default function ReimbursementScreen() {
             {filtered.length} dari {reimbursement.length} pengajuan
           </Text>
         </View>
-        <View style={styles.topIcon}>
-          <CreditCard size={20} color={COLORS.primary} strokeWidth={2.2} />
-        </View>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => setModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
+          <Text style={styles.addBtnText}>Tambah</Text>
+        </TouchableOpacity>
       </View>
 
       <FlatList
@@ -118,6 +137,27 @@ export default function ReimbursementScreen() {
         }
         contentContainerStyle={filtered.length ? styles.content : styles.emptyContent}
       />
+
+      <FormModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSubmit={handleAddSubmit}
+        title="Pengajuan Reimbursement"
+        subtitle="Masukkan detail klaim pembayaran operasional"
+        fields={[
+          { key: 'nama', label: 'Nama Pemohon', placeholder: 'Contoh: Ahmad Subagja', required: true },
+          { key: 'keterangan', label: 'Keterangan / Keperluan', placeholder: 'Contoh: Pembelian kabel UTP Cat6', required: true },
+          { key: 'total', label: 'Nominal Total (Rp)', placeholder: 'Contoh: 150000', keyboardType: 'numeric', required: true },
+          { key: 'tanggal', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
+          {
+            key: 'status',
+            label: 'Status Pengajuan',
+            type: 'chip',
+            chipOptions: ['Menunggu', 'Disetujui', 'Ditolak'],
+            initialValue: 'Menunggu',
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -148,14 +188,16 @@ const styles = StyleSheet.create({
   topText: { flex: 1 },
   title: { fontSize: 20, fontWeight: '800', color: COLORS.text },
   subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 1 },
-  topIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: COLORS.primarySoft,
+  addBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
+  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   list: { flex: 1 },
   controls: { gap: 10, marginBottom: 14 },
   content: { padding: 16, paddingBottom: 28 },

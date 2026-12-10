@@ -9,19 +9,23 @@ import {
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Wifi } from 'lucide-react-native';
-import { useAppState } from '../../hooks/useAppState';
-import { EmptyState, FilterChips, ListItem, SearchBar } from '../../components';
-import { COLORS } from '../../constants/colors';
+import { ArrowLeft, Plus, Wifi } from 'lucide-react-native';
+import { useAppState } from '../hooks/useAppState';
+import { useAppStore } from '../store/state';
+import { EmptyState, FilterChips, ListItem, SearchBar } from '../components';
+import { FormModal } from '../components/FormModal';
+import { COLORS } from '../constants/colors';
 
 const TYPE_FILTERS = ['Semua', 'Checklist', 'Speedtest'];
 
 export default function InternetScreen() {
   const router = useRouter();
   const { normalized, loading, error, refresh } = useAppState();
+  const addInternetEntry = useAppStore((state) => state.addInternetEntry);
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('Semua');
   const [limit, setLimit] = useState(40);
+  const [modalVisible, setModalVisible] = useState(false);
 
   const entries = useMemo(() => normalized?.internet ?? [], [normalized?.internet]);
 
@@ -46,13 +50,26 @@ export default function InternetScreen() {
     void refresh();
   }, [refresh]);
 
+  const handleAddSubmit = async (data: Record<string, string>) => {
+    await addInternetEntry({
+      type: (data.type?.toLowerCase() === 'speedtest' ? 'speedtest' : 'checklist') as 'checklist' | 'speedtest',
+      area: data.area || 'Lantai 5',
+      activity: data.activity || 'Pengecekan Jaringan',
+      notes: data.notes || '',
+      status: data.status || 'Up',
+      morningSpeed: data.morningSpeed || '',
+      afternoonSpeed: data.afternoonSpeed || '',
+      date: data.date,
+    });
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => router.replace('/pengaturan')}
-          accessibilityLabel="Kembali ke Menu"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/pengaturan'))}
+          accessibilityLabel="Kembali"
         >
           <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
         </TouchableOpacity>
@@ -62,9 +79,14 @@ export default function InternetScreen() {
             {filtered.length} dari {entries.length} catatan jaringan
           </Text>
         </View>
-        <View style={styles.topIcon}>
-          <Wifi size={20} color={COLORS.success} strokeWidth={2.2} />
-        </View>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => setModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
+          <Text style={styles.addBtnText}>Tambah</Text>
+        </TouchableOpacity>
       </View>
 
       <FlatList
@@ -148,6 +170,42 @@ export default function InternetScreen() {
         }
         contentContainerStyle={paged.length ? styles.content : styles.emptyContent}
       />
+
+      <FormModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSubmit={handleAddSubmit}
+        title="Input Catatan Jaringan / Internet"
+        subtitle="Formulir checklist dan hasil uji kecepatan internet"
+        fields={[
+          {
+            key: 'type',
+            label: 'Jenis Catatan',
+            type: 'chip',
+            chipOptions: ['Checklist', 'Speedtest'],
+            initialValue: 'Checklist',
+          },
+          {
+            key: 'area',
+            label: 'Lokasi Area',
+            type: 'chip',
+            chipOptions: ['Lantai 5', 'R.610 Kaca', 'Ruang Server', 'Lobby'],
+            initialValue: 'Lantai 5',
+          },
+          { key: 'activity', label: 'Aktivitas / Pengujian', placeholder: 'Pengecekan jaringan & WiFi', required: true },
+          { key: 'notes', label: 'Catatan Kendala / Hasil', placeholder: 'Koneksi stabil, latency 8ms', multiline: true },
+          { key: 'morningSpeed', label: 'Kecepatan Pagi (Mbps)', placeholder: 'Contoh: 100 Mbps' },
+          { key: 'afternoonSpeed', label: 'Kecepatan Sore (Mbps)', placeholder: 'Contoh: 95 Mbps' },
+          {
+            key: 'status',
+            label: 'Status Jaringan',
+            type: 'chip',
+            chipOptions: ['Up', 'Degraded', 'Down'],
+            initialValue: 'Up',
+          },
+          { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -178,14 +236,16 @@ const styles = StyleSheet.create({
   topText: { flex: 1 },
   title: { fontSize: 20, fontWeight: '800', color: COLORS.text },
   subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 1 },
-  topIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: COLORS.successBg,
+  addBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
+  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   list: { flex: 1 },
   controls: { gap: 10, marginBottom: 14 },
   content: { padding: 16, paddingBottom: 28 },

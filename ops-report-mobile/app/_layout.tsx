@@ -39,11 +39,15 @@ export default function RootLayout() {
   }, [handleUrl]);
 
   useEffect(() => {
-    if (authenticated && pendingUrl) {
-      router.replace(pendingUrl);
-      setPendingUrl(null);
+    if (!checking) {
+      if (!authenticated) {
+        router.replace('/login');
+      } else if (pendingUrl) {
+        router.replace(pendingUrl);
+        setPendingUrl(null);
+      }
     }
-  }, [authenticated, pendingUrl, router, setPendingUrl]);
+  }, [authenticated, checking, pendingUrl, router, setPendingUrl]);
 
   if (checking) {
     return (
@@ -61,14 +65,12 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-        {!authenticated ? (
-          <Stack.Screen name="login" />
-        ) : (
-          <>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="detail/[id]" />
-          </>
-        )}
+        <Stack.Screen name="login" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="reimbursement" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="pengajuan" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="internet" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="detail/[id]" options={{ animation: 'slide_from_right' }} />
       </Stack>
     </SafeAreaProvider>
   );

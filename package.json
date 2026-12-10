@@ -1,0 +1,11 @@
+{
+  "devDependencies": {
+    "ansi-escapes": "^7.3.0",
+    "cli-cursor": "5.1.0",
+    "ora": "^8.0.0",
+    "restore-cursor": "^5.1.0"
+  },
+  "dependencies": {
+    "onetime": "8.0.0"
+  }
+}

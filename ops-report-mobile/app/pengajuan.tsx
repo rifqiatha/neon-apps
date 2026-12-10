@@ -9,18 +9,22 @@ import {
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Inbox } from 'lucide-react-native';
-import { useAppState } from '../../hooks/useAppState';
-import { EmptyState, FilterChips, ListItem, SearchBar } from '../../components';
-import { COLORS } from '../../constants/colors';
+import { ArrowLeft, Inbox, Plus } from 'lucide-react-native';
+import { useAppState } from '../hooks/useAppState';
+import { useAppStore } from '../store/state';
+import { EmptyState, FilterChips, ListItem, SearchBar } from '../components';
+import { FormModal } from '../components/FormModal';
+import { COLORS } from '../constants/colors';
 
 const STATUS_FILTERS = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak'];
 
 export default function PengajuanScreen() {
   const router = useRouter();
   const { normalized, loading, error, refresh } = useAppState();
+  const addRequestItem = useAppStore((state) => state.addRequestItem);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [modalVisible, setModalVisible] = useState(false);
 
   const items = useMemo(() => normalized?.items ?? [], [normalized?.items]);
 
@@ -46,13 +50,23 @@ export default function PengajuanScreen() {
     void refresh();
   }, [refresh]);
 
+  const handleAddSubmit = async (data: Record<string, string>) => {
+    await addRequestItem({
+      barang: data.barang,
+      jumlah: data.jumlah,
+      keperluan: data.keperluan,
+      tanggal: data.tanggal,
+      status: data.status || 'Menunggu',
+    });
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => router.replace('/pengaturan')}
-          accessibilityLabel="Kembali ke Menu"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/pengaturan'))}
+          accessibilityLabel="Kembali"
         >
           <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
         </TouchableOpacity>
@@ -62,9 +76,14 @@ export default function PengajuanScreen() {
             {filtered.length} dari {items.length} permintaan
           </Text>
         </View>
-        <View style={styles.topIcon}>
-          <Inbox size={20} color={COLORS.warning} strokeWidth={2.2} />
-        </View>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => setModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
+          <Text style={styles.addBtnText}>Tambah</Text>
+        </TouchableOpacity>
       </View>
 
       <FlatList
@@ -119,6 +138,27 @@ export default function PengajuanScreen() {
         }
         contentContainerStyle={filtered.length ? styles.content : styles.emptyContent}
       />
+
+      <FormModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSubmit={handleAddSubmit}
+        title="Pengajuan Barang Baru"
+        subtitle="Formulir permintaan barang operasional"
+        fields={[
+          { key: 'barang', label: 'Nama Barang', placeholder: 'Contoh: Switch HP Aruba 24 Port', required: true },
+          { key: 'jumlah', label: 'Jumlah / Satuan', placeholder: 'Contoh: 2 Unit', required: true },
+          { key: 'keperluan', label: 'Keperluan', placeholder: 'Contoh: Penggantian switch rusak di R.610', required: true },
+          { key: 'tanggal', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
+          {
+            key: 'status',
+            label: 'Status Pengajuan',
+            type: 'chip',
+            chipOptions: ['Menunggu', 'Disetujui', 'Ditolak'],
+            initialValue: 'Menunggu',
+          },
+        ]}
+      />
     </SafeAreaView>
   );
 }
@@ -149,14 +189,16 @@ const styles = StyleSheet.create({
   topText: { flex: 1 },
   title: { fontSize: 20, fontWeight: '800', color: COLORS.text },
   subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 1 },
-  topIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: COLORS.warningBg,
+  addBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
+  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   list: { flex: 1 },
   controls: { gap: 10, marginBottom: 14 },
   content: { padding: 16, paddingBottom: 28 },

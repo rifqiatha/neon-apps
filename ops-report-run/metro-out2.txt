@@ -1,0 +1,5 @@
+Starting project at C:\Users\rifqi\StudioProjects\neon-apps\ops-report-run
+Using src/app as the root directory for Expo Router.
+Starting Metro Bundler
+Waiting on http://localhost:8081
+Logs for your project will appear below.

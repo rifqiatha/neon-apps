@@ -6,3 +6,4 @@ export { SyncButton } from './SyncButton';
 export { EmptyState } from './EmptyState';
 export { SearchBar } from './SearchBar';
 export { FilterChips } from './FilterChips';
+export { FormModal } from './FormModal';
