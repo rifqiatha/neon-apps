@@ -7,3 +7,4 @@ export { EmptyState } from './EmptyState';
 export { SearchBar } from './SearchBar';
 export { FilterChips } from './FilterChips';
 export { FormModal } from './FormModal';
+export { PrintPreviewModal } from './PrintPreviewModal';

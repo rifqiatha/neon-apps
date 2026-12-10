@@ -44,25 +44,33 @@ export function ListItem({
           </Text>
         ) : null}
       </View>
-      <View style={styles.side}>
-        {status && statusPalette ? (
-          <View style={[styles.pill, statusPalette.box]}>
-            <Text style={[styles.pillText, statusPalette.text]} numberOfLines={1}>
-              {status}
-            </Text>
+      <View style={styles.sideColumn}>
+        {status || badgeText ? (
+          <View style={styles.sideTopRow}>
+            {status && statusPalette ? (
+              <View style={[styles.pill, statusPalette.box]}>
+                <Text style={[styles.pillText, statusPalette.text]} numberOfLines={1}>
+                  {status}
+                </Text>
+              </View>
+            ) : null}
+            {badgeText ? (
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>{badgeText}</Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
-        {badgeText ? (
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{badgeText}</Text>
+        {rightText || showChevron ? (
+          <View style={styles.sideBottomRow}>
+            {rightText ? (
+              <Text style={styles.rightText} numberOfLines={1}>
+                {rightText}
+              </Text>
+            ) : null}
+            {showChevron ? <ChevronRight size={15} color={COLORS.textMuted} strokeWidth={2.2} /> : null}
           </View>
         ) : null}
-        {rightText ? (
-          <Text style={styles.rightText} numberOfLines={1}>
-            {rightText}
-          </Text>
-        ) : null}
-        {showChevron ? <ChevronRight size={17} color={COLORS.textMuted} strokeWidth={2} /> : null}
       </View>
     </>
   );
@@ -119,8 +127,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
     marginBottom: 10,
     elevation: 1,
     shadowColor: COLORS.shadow,
@@ -129,58 +137,74 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   leftIcon: {
-    marginRight: 12,
+    marginRight: 10,
+    flexShrink: 0,
   },
   body: {
     flex: 1,
-    marginRight: 10,
+    marginRight: 8,
+    minWidth: 0,
   },
   title: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: COLORS.text,
-    lineHeight: 20,
+    lineHeight: 19,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 3,
-    lineHeight: 18,
+    lineHeight: 16,
   },
-  side: {
+  sideColumn: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 4,
+    flexShrink: 0,
+    maxWidth: '46%',
+  },
+  sideTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    maxWidth: '42%',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  sideBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 3,
   },
   pill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 999,
     borderWidth: 1,
   },
   pillText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '800',
     textTransform: 'uppercase',
   },
   countBadge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 7,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
     backgroundColor: COLORS.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   countBadgeText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '800',
     color: COLORS.primary,
   },
   rightText: {
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: '800',
     color: COLORS.primary,
+    textAlign: 'right',
   },
 });

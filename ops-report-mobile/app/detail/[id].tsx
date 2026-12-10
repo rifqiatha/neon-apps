@@ -1,12 +1,11 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import React, { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Edit3, Printer } from 'lucide-react-native';
-import { Card, EmptyState, FormModal } from '../../components';
+import { ArrowLeft, Edit3, Printer, Trash2 } from 'lucide-react-native';
+import { Card, EmptyState, FormModal, PrintPreviewModal } from '../../components';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
-import { printReport } from '../../services/printer';
 import { COLORS } from '../../constants/colors';
 
 function DetailField({ label, value }: { label: string; value: string }) {
@@ -22,11 +21,18 @@ export default function DetailScreen() {
   const router = useRouter();
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { normalized } = useAppState();
+
   const updateReimbursementItem = useAppStore((state) => state.updateReimbursementItem);
   const updateRequestItem = useAppStore((state) => state.updateRequestItem);
   const updateWorkItem = useAppStore((state) => state.updateWorkItem);
 
+  const deleteWorkItem = useAppStore((state) => state.deleteWorkItem);
+  const deleteReimbursementItem = useAppStore((state) => state.deleteReimbursementItem);
+  const deleteRequestItem = useAppStore((state) => state.deleteRequestItem);
+  const deleteAttendanceItem = useAppStore((state) => state.deleteAttendanceItem);
+
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [printModalVisible, setPrintModalVisible] = useState(false);
 
   const [kind, rawIndex] = String(id).split('-');
   const index = Number(rawIndex);
@@ -36,7 +42,22 @@ export default function DetailScreen() {
   const reimbursement = normalized?.reimbursement ?? [];
   const items = normalized?.items ?? [];
 
-  const header = (title: string, onEdit?: () => void, onPrint?: () => void) => (
+  const handleDelete = (itemTitle: string, deleteFn: () => Promise<void>) => {
+    Alert.alert('Hapus Data', `Apakah Anda yakin ingin menghapus "${itemTitle}"?`, [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteFn();
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)');
+        },
+      },
+    ]);
+  };
+
+  const header = (title: string, onEdit?: () => void, onPrint?: () => void, onDelete?: () => void) => (
     <View style={styles.header}>
       <TouchableOpacity
         accessibilityRole="button"
@@ -44,7 +65,7 @@ export default function DetailScreen() {
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
         style={styles.back}
       >
-        <ArrowLeft size={20} color={COLORS.primary} strokeWidth={2.3} />
+        <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
       </TouchableOpacity>
       <Text style={styles.title} numberOfLines={1}>{title}</Text>
       <View style={styles.headerActions}>
@@ -54,8 +75,13 @@ export default function DetailScreen() {
           </TouchableOpacity>
         ) : null}
         {onPrint ? (
-          <TouchableOpacity style={styles.actionBtn} onPress={onPrint} accessibilityLabel="Cetak Print Out">
+          <TouchableOpacity style={styles.actionBtn} onPress={onPrint} accessibilityLabel="Cetak Laporan">
             <Printer size={18} color={COLORS.success} strokeWidth={2.2} />
+          </TouchableOpacity>
+        ) : null}
+        {onDelete ? (
+          <TouchableOpacity style={styles.actionBtn} onPress={onDelete} accessibilityLabel="Hapus Data">
+            <Trash2 size={18} color={COLORS.danger} strokeWidth={2.2} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -64,18 +90,24 @@ export default function DetailScreen() {
 
   if (kind === 'attendance' && Number.isInteger(index) && attendance[index]) {
     const item = attendance[index];
-    const printHtml = `
-      <div class="row"><div class="label">Nama Karyawan</div><div class="value">${item.name}</div></div>
-      <div class="row"><div class="label">Tanggal</div><div class="value">${item.date}</div></div>
-      <div class="row"><div class="label">Jam Masuk</div><div class="value">${item.timeIn || '—'}</div></div>
-      <div class="row"><div class="label">Jam Pulang</div><div class="value">${item.timeOut || '—'}</div></div>
-      <div class="row"><div class="label">Status</div><div class="value">${item.status}</div></div>
-    `;
-    const textSummary = `Nama: ${item.name}\nTanggal: ${item.date}\nJam Masuk: ${item.timeIn || '—'}\nJam Pulang: ${item.timeOut || '—'}\nStatus: ${item.status}`;
+    const printItems = [
+      {
+        title: item.name,
+        subtitle: `Masuk: ${item.timeIn || '—'} · Pulang: ${item.timeOut || '—'}`,
+        status: item.status,
+        date: item.date,
+      },
+    ];
+
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-          {header('Detail Absensi', undefined, () => void printReport('Absensi Karyawan', printHtml, textSummary))}
+          {header(
+            'Detail Absensi',
+            undefined,
+            () => setPrintModalVisible(true),
+            () => handleDelete(item.name, () => deleteAttendanceItem(index)),
+          )}
           <Card padding={18}>
             <DetailField label="Nama Karyawan" value={item.name} />
             <DetailField label="Tanggal" value={item.date} />
@@ -84,27 +116,35 @@ export default function DetailScreen() {
             <DetailField label="Status Kehadiran" value={item.status || '—'} />
           </Card>
         </ScrollView>
+        <PrintPreviewModal
+          visible={printModalVisible}
+          onClose={() => setPrintModalVisible(false)}
+          moduleName="Absensi Karyawan"
+          items={printItems}
+        />
       </SafeAreaView>
     );
   }
 
   if (kind === 'work' && Number.isInteger(index) && work[index]) {
     const item = work[index];
-    const printHtml = `
-      <div class="row"><div class="label">Judul Pekerjaan</div><div class="value">${item.title}</div></div>
-      <div class="row"><div class="label">Kategori</div><div class="value">${item.category}</div></div>
-      <div class="row"><div class="label">Tanggal</div><div class="value">${item.date}</div></div>
-      <div class="row"><div class="label">Permasalahan</div><div class="value">${item.problem}</div></div>
-      <div class="row"><div class="label">Solusi / Tindak Lanjut</div><div class="value">${item.solution}</div></div>
-    `;
-    const textSummary = `Judul: ${item.title}\nKategori: ${item.category}\nTanggal: ${item.date}\nMasalah: ${item.problem}\nSolusi: ${item.solution}`;
+    const printItems = [
+      {
+        title: item.title,
+        subtitle: `Masalah: ${item.problem} · Solusi: ${item.solution}`,
+        status: item.category,
+        date: item.date,
+      },
+    ];
+
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
           {header(
             'Detail Laporan',
             () => setEditModalVisible(true),
-            () => void printReport('Laporan Pekerjaan', printHtml, textSummary),
+            () => setPrintModalVisible(true),
+            () => handleDelete(item.title, () => deleteWorkItem(index)),
           )}
           <Card padding={18}>
             <DetailField label="Judul Pekerjaan" value={item.title} />
@@ -140,28 +180,36 @@ export default function DetailScreen() {
             { key: 'solution', label: 'Solusi / Tindakan', initialValue: item.solution, multiline: true },
           ]}
         />
+        <PrintPreviewModal
+          visible={printModalVisible}
+          onClose={() => setPrintModalVisible(false)}
+          moduleName="Laporan Pekerjaan"
+          items={printItems}
+        />
       </SafeAreaView>
     );
   }
 
   if (kind === 'reimburse' && Number.isInteger(index) && reimbursement[index]) {
     const item = reimbursement[index];
-    const printHtml = `
-      <div class="row"><div class="label">Nomor Pengajuan</div><div class="value">${item.nomor}</div></div>
-      <div class="row"><div class="label">Tanggal</div><div class="value">${item.tanggal}</div></div>
-      <div class="row"><div class="label">Pemohon</div><div class="value">${item.nama}</div></div>
-      <div class="row"><div class="label">Keterangan / Rincian Item</div><div class="value">${item.keterangan}</div></div>
-      <div class="row"><div class="label">Nominal Total</div><div class="value">${item.total}</div></div>
-      <div class="row"><div class="label">Status</div><div class="value">${item.status}</div></div>
-    `;
-    const textSummary = `Nomor: ${item.nomor}\nTanggal: ${item.tanggal}\nPemohon: ${item.nama}\nKeterangan/Item: ${item.keterangan}\nTotal: ${item.total}\nStatus: ${item.status}`;
+    const printItems = [
+      {
+        title: item.keterangan || item.nomor,
+        subtitle: `No: ${item.nomor} · Pemohon: ${item.nama}`,
+        status: item.status,
+        rightText: item.total,
+        date: item.tanggal,
+      },
+    ];
+
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
           {header(
             'Detail Reimbursement',
             () => setEditModalVisible(true),
-            () => void printReport('Reimbursement', printHtml, textSummary),
+            () => setPrintModalVisible(true),
+            () => handleDelete(item.nomor, () => deleteReimbursementItem(index)),
           )}
           <Card padding={18}>
             <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
@@ -187,7 +235,7 @@ export default function DetailScreen() {
           subtitle="Perbarui klaim pembayaran operasional"
           fields={[
             { key: 'nama', label: 'Nama Pemohon', initialValue: item.nama, required: true },
-            { key: 'keterangan', label: 'Keterangan / Banyak Item', initialValue: item.keterangan, multiline: true, required: true },
+            { key: 'keterangan', label: 'Keterangan / Rincian Banyak Item', initialValue: item.keterangan, multiline: true, required: true },
             { key: 'total', label: 'Nominal Total (Rp)', initialValue: item.total.replace(/[^0-9]/g, ''), keyboardType: 'numeric', required: true },
             {
               key: 'status',
@@ -198,28 +246,36 @@ export default function DetailScreen() {
             },
           ]}
         />
+        <PrintPreviewModal
+          visible={printModalVisible}
+          onClose={() => setPrintModalVisible(false)}
+          moduleName="Reimbursement"
+          items={printItems}
+        />
       </SafeAreaView>
     );
   }
 
   if (kind === 'request' && Number.isInteger(index) && items[index]) {
     const item = items[index];
-    const printHtml = `
-      <div class="row"><div class="label">Nomor Pengajuan</div><div class="value">${item.nomor}</div></div>
-      <div class="row"><div class="label">Tanggal</div><div class="value">${item.tanggal}</div></div>
-      <div class="row"><div class="label">Nama Barang / Daftar Item</div><div class="value">${item.barang}</div></div>
-      <div class="row"><div class="label">Jumlah / Qty</div><div class="value">${item.jumlah}</div></div>
-      <div class="row"><div class="label">Keperluan</div><div class="value">${item.keperluan}</div></div>
-      <div class="row"><div class="label">Status</div><div class="value">${item.status}</div></div>
-    `;
-    const textSummary = `Nomor: ${item.nomor}\nTanggal: ${item.tanggal}\nBarang: ${item.barang}\nJumlah: ${item.jumlah}\nKeperluan: ${item.keperluan}\nStatus: ${item.status}`;
+    const printItems = [
+      {
+        title: item.barang || 'Pengajuan Barang',
+        subtitle: `No: ${item.nomor} · Qty: ${item.jumlah} · Keperluan: ${item.keperluan}`,
+        status: item.status,
+        rightText: item.jumlah,
+        date: item.tanggal,
+      },
+    ];
+
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
           {header(
             'Detail Pengajuan Barang',
             () => setEditModalVisible(true),
-            () => void printReport('Pengajuan Barang', printHtml, textSummary),
+            () => setPrintModalVisible(true),
+            () => handleDelete(item.nomor, () => deleteRequestItem(index)),
           )}
           <Card padding={18}>
             <DetailField label="Nomor Pengajuan" value={item.nomor || '—'} />
@@ -244,7 +300,7 @@ export default function DetailScreen() {
           title="Edit Pengajuan Barang"
           subtitle="Perbarui daftar permintaan barang"
           fields={[
-            { key: 'barang', label: 'Nama Barang / Daftar Item', initialValue: item.barang, multiline: true, required: true },
+            { key: 'barang', label: 'Nama Barang / Daftar Banyak Item', initialValue: item.barang, multiline: true, required: true },
             { key: 'jumlah', label: 'Jumlah / Qty', initialValue: item.jumlah, required: true },
             { key: 'keperluan', label: 'Keperluan', initialValue: item.keperluan, multiline: true, required: true },
             {
@@ -255,6 +311,12 @@ export default function DetailScreen() {
               initialValue: item.status || 'Menunggu',
             },
           ]}
+        />
+        <PrintPreviewModal
+          visible={printModalVisible}
+          onClose={() => setPrintModalVisible(false)}
+          moduleName="Pengajuan Barang"
+          items={printItems}
         />
       </SafeAreaView>
     );
@@ -276,24 +338,24 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 18, gap: 10 },
   back: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
-    backgroundColor: COLORS.primarySoft,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
+    borderColor: COLORS.border,
     flexShrink: 0,
   },
-  title: { fontSize: 20, fontWeight: '800', color: COLORS.text, flex: 1, minWidth: 0 },
-  headerActions: { flexDirection: 'row', gap: 8, flexShrink: 0 },
+  title: { fontSize: 19, fontWeight: '800', color: COLORS.text, flex: 1, minWidth: 0 },
+  headerActions: { flexDirection: 'row', gap: 6, flexShrink: 0 },
   actionBtn: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,

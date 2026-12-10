@@ -1,4 +1,5 @@
 import {
+  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -9,11 +10,10 @@ import {
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, CreditCard, Plus } from 'lucide-react-native';
+import { ArrowLeft, Plus, Printer, Trash2 } from 'lucide-react-native';
 import { useAppState } from '../hooks/useAppState';
 import { useAppStore } from '../store/state';
-import { EmptyState, FilterChips, ListItem, SearchBar } from '../components';
-import { FormModal } from '../components/FormModal';
+import { EmptyState, FilterChips, ListItem, SearchBar, FormModal, PrintPreviewModal } from '../components';
 import { COLORS } from '../constants/colors';
 
 const STATUS_FILTERS = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak'];
@@ -22,9 +22,12 @@ export default function ReimbursementScreen() {
   const router = useRouter();
   const { normalized, loading, error, refresh } = useAppState();
   const addReimbursementItem = useAppStore((state) => state.addReimbursementItem);
+  const deleteAllReimbursement = useAppStore((state) => state.deleteAllReimbursement);
+
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [modalVisible, setModalVisible] = useState(false);
+  const [printModalVisible, setPrintModalVisible] = useState(false);
 
   const reimbursement = useMemo(
     () => normalized?.reimbursement ?? [],
@@ -63,6 +66,25 @@ export default function ReimbursementScreen() {
     });
   };
 
+  const handleDeleteAll = () => {
+    Alert.alert('Hapus Semua Data', 'Apakah Anda yakin ingin menghapus semua pengajuan reimbursement?', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Hapus Semua', style: 'destructive', onPress: () => void deleteAllReimbursement() },
+    ]);
+  };
+
+  const printItems = useMemo(
+    () =>
+      filtered.map(({ item }) => ({
+        title: item.keterangan || item.nomor || 'Reimbursement',
+        subtitle: `No: ${item.nomor} · Pemohon: ${item.nama}`,
+        status: item.status,
+        rightText: item.total,
+        date: item.tanggal,
+      })),
+    [filtered],
+  );
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.topBar}>
@@ -74,19 +96,35 @@ export default function ReimbursementScreen() {
           <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
         </TouchableOpacity>
         <View style={styles.topText}>
-          <Text style={styles.title}>Reimbursement</Text>
-          <Text style={styles.subtitle}>
+          <Text style={styles.title} numberOfLines={1}>Reimbursement</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
             {filtered.length} dari {reimbursement.length} pengajuan
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.addBtn}
-          onPress={() => setModalVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
-          <Text style={styles.addBtnText}>Tambah</Text>
-        </TouchableOpacity>
+        <View style={styles.topActions}>
+          <TouchableOpacity
+            style={styles.actionIconBtn}
+            onPress={() => setPrintModalVisible(true)}
+            accessibilityLabel="Cetak Laporan Bulanan"
+          >
+            <Printer size={18} color={COLORS.success} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionIconBtn}
+            onPress={handleDeleteAll}
+            accessibilityLabel="Hapus Semua"
+          >
+            <Trash2 size={18} color={COLORS.danger} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.addBtn}
+            onPress={() => setModalVisible(true)}
+            activeOpacity={0.8}
+          >
+            <Plus size={16} color="#FFFFFF" strokeWidth={2.4} />
+            <Text style={styles.addBtnText}>Tambah</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <FlatList
@@ -143,10 +181,10 @@ export default function ReimbursementScreen() {
         onClose={() => setModalVisible(false)}
         onSubmit={handleAddSubmit}
         title="Pengajuan Reimbursement"
-        subtitle="Masukkan detail klaim pembayaran operasional"
+        subtitle="Formulir klaim pembayaran operasional"
         fields={[
           { key: 'nama', label: 'Nama Pemohon', placeholder: 'Contoh: Ahmad Subagja', required: true },
-          { key: 'keterangan', label: 'Keterangan / Keperluan', placeholder: 'Contoh: Pembelian kabel UTP Cat6', required: true },
+          { key: 'keterangan', label: 'Keterangan / Rincian Banyak Item', placeholder: 'Contoh: Pembelian 2 item: Kabel UTP & Switch', multiline: true, required: true },
           { key: 'total', label: 'Nominal Total (Rp)', placeholder: 'Contoh: 150000', keyboardType: 'numeric', required: true },
           { key: 'tanggal', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
           {
@@ -157,6 +195,13 @@ export default function ReimbursementScreen() {
             initialValue: 'Menunggu',
           },
         ]}
+      />
+
+      <PrintPreviewModal
+        visible={printModalVisible}
+        onClose={() => setPrintModalVisible(false)}
+        moduleName="Reimbursement"
+        items={printItems}
       />
     </SafeAreaView>
   );
@@ -170,34 +215,46 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
-    gap: 12,
+    gap: 8,
     backgroundColor: COLORS.background,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  topText: { flex: 1, minWidth: 0 },
+  title: { fontSize: 19, fontWeight: '800', color: COLORS.text },
+  subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  actionIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  topText: { flex: 1 },
-  title: { fontSize: 20, fontWeight: '800', color: COLORS.text },
-  subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 1 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 13,
+    paddingHorizontal: 11,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: 10,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  addBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
   list: { flex: 1 },
   controls: { gap: 10, marginBottom: 14 },
   content: { padding: 16, paddingBottom: 28 },

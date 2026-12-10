@@ -1,4 +1,5 @@
 import {
+  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -8,8 +9,8 @@ import {
 } from 'react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertTriangle, CheckCircle2, Droplets, Plus, Thermometer } from 'lucide-react-native';
-import { Card, EmptyState, FilterChips, FormModal, ListItem, SectionHeader, SyncButton } from '../../components';
+import { AlertTriangle, CheckCircle2, Droplets, Plus, Printer, Thermometer, Trash2 } from 'lucide-react-native';
+import { Card, EmptyState, FilterChips, FormModal, ListItem, PrintPreviewModal, SectionHeader, SyncButton } from '../../components';
 import { COLORS } from '../../constants/colors';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
@@ -22,9 +23,13 @@ const PAGE_SIZE = 40;
 export default function SuhuScreen() {
   const { normalized, loading, syncingServer, error, syncNotice, refresh, syncSheets } = useAppState();
   const addServerReading = useAppStore((state) => state.addServerReading);
+  const deleteAllServerReadings = useAppStore((state) => state.deleteAllServerReadings);
+
   const [roomFilter, setRoomFilter] = useState('Semua');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [modalVisible, setModalVisible] = useState(false);
+  const [printModalVisible, setPrintModalVisible] = useState(false);
+  const [selectedRoomForInput, setSelectedRoomForInput] = useState('R. Server Lantai 5');
 
   const sync = normalized?.temperatureSync as Record<string, unknown> | null;
   const rows = useMemo(() => normalized?.server ?? [], [normalized?.server]);
@@ -33,7 +38,11 @@ export default function SuhuScreen() {
     () =>
       ROOMS.map((room) => ({
         room,
-        reading: rows.find((r) => r.room.toLowerCase().includes(room.toLowerCase().replace('r. server ', '')) && r.hasReading) ?? null,
+        reading: rows.find((r) => {
+          const roomClean = room.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
+          const rClean = r.room.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
+          return rClean.includes(roomClean) || roomClean.includes(rClean);
+        }) ?? null,
       })),
     [rows],
   );
@@ -41,8 +50,11 @@ export default function SuhuScreen() {
   const historyRows = useMemo(() => {
     const filled = rows.filter((row) => row.hasReading || row.isHoliday);
     if (roomFilter === 'Semua') return filled;
-    const cleanFilter = roomFilter.toLowerCase().replace('r. server ', '');
-    return filled.filter((row) => row.room.toLowerCase().includes(cleanFilter));
+    const filterClean = roomFilter.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
+    return filled.filter((row) => {
+      const rClean = row.room.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
+      return rClean.includes(filterClean) || filterClean.includes(rClean);
+    });
   }, [rows, roomFilter]);
 
   const pagedRows = useMemo(
@@ -57,12 +69,17 @@ export default function SuhuScreen() {
     void refresh();
   }, [refresh]);
 
+  const handleOpenRoomInput = (roomName: string) => {
+    setSelectedRoomForInput(roomName);
+    setModalVisible(true);
+  };
+
   const handleAddSubmit = async (data: Record<string, string>) => {
     const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     const formattedTemp = data.temperature.includes('°C') ? data.temperature : `${data.temperature}°C`;
     const formattedHumidity = data.humidity ? (data.humidity.includes('%') ? data.humidity : `${data.humidity}%`) : '50%';
     await addServerReading({
-      room: data.room || 'R. Server Lantai 5',
+      room: data.room || selectedRoomForInput,
       temperature: formattedTemp,
       humidity: formattedHumidity,
       status: data.status || 'Normal',
@@ -71,6 +88,25 @@ export default function SuhuScreen() {
       time: timeStr,
     });
   };
+
+  const handleDeleteAll = () => {
+    Alert.alert('Hapus Semua Data', 'Hapus semua riwayat pembacaan suhu server?', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Hapus Semua', style: 'destructive', onPress: () => void deleteAllServerReadings() },
+    ]);
+  };
+
+  const printItems = useMemo(
+    () =>
+      historyRows.map((r) => ({
+        title: `${r.room} · ${r.temperature || r.status}`,
+        subtitle: `Paraf: ${r.paraf || 'Admin'} · Kelembapan: ${r.humidity || '—'}`,
+        status: r.status || 'Normal',
+        rightText: r.temperature || '—',
+        date: `${r.date} ${r.time || ''}`,
+      })),
+    [historyRows],
+  );
 
   const renderItem = useCallback(({ item }: { item: ServerReading }) => {
     const title = item.hasReading
@@ -107,50 +143,73 @@ export default function SuhuScreen() {
             Monitoring R. Server Lantai 5 & R. 610 Kaca
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.addBtn}
-          onPress={() => setModalVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
-          <Text style={styles.addBtnText}>Input</Text>
-        </TouchableOpacity>
+        <View style={styles.topActions}>
+          <TouchableOpacity
+            style={styles.actionIconBtn}
+            onPress={() => setPrintModalVisible(true)}
+            accessibilityLabel="Cetak Laporan Bulanan"
+          >
+            <Printer size={18} color={COLORS.success} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionIconBtn}
+            onPress={handleDeleteAll}
+            accessibilityLabel="Hapus Semua"
+          >
+            <Trash2 size={18} color={COLORS.danger} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.addBtn}
+            onPress={() => handleOpenRoomInput('R. Server Lantai 5')}
+            activeOpacity={0.8}
+          >
+            <Plus size={16} color="#FFFFFF" strokeWidth={2.4} />
+            <Text style={styles.addBtnText}>Input</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.heroGrid}>
         {latestByRoom.map(({ room, reading }) => {
           const abnormal = reading?.status.toLowerCase() === 'abnormal';
           return (
-            <Card key={room} style={styles.roomCard} padding={14}>
-              <View style={styles.roomTopRow}>
-                <Text style={styles.roomName} numberOfLines={1}>{room}</Text>
-                <View style={[styles.statusBadge, abnormal ? styles.badgeDanger : styles.badgeSuccess]}>
-                  {abnormal ? (
-                    <AlertTriangle size={12} color="#B91C1C" strokeWidth={2.4} />
-                  ) : (
-                    <CheckCircle2 size={12} color="#047857" strokeWidth={2.4} />
-                  )}
-                  <Text style={[styles.statusBadgeText, abnormal ? styles.textDanger : styles.textSuccess]} numberOfLines={1}>
-                    {reading?.status || '—'}
+            <TouchableOpacity
+              key={room}
+              style={styles.roomCardTouch}
+              onPress={() => handleOpenRoomInput(room)}
+              activeOpacity={0.82}
+            >
+              <Card style={styles.roomCard} padding={14}>
+                <View style={styles.roomTopRow}>
+                  <Text style={styles.roomName} numberOfLines={1}>{room}</Text>
+                  <View style={[styles.statusBadge, abnormal ? styles.badgeDanger : styles.badgeSuccess]}>
+                    {abnormal ? (
+                      <AlertTriangle size={12} color="#B91C1C" strokeWidth={2.4} />
+                    ) : (
+                      <CheckCircle2 size={12} color="#047857" strokeWidth={2.4} />
+                    )}
+                    <Text style={[styles.statusBadgeText, abnormal ? styles.textDanger : styles.textSuccess]} numberOfLines={1}>
+                      {reading?.status || 'NORMAL'}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.tempBig}>{reading?.temperature || '—'}</Text>
+
+                <View style={styles.humidityRow}>
+                  <Droplets size={14} color={COLORS.info} strokeWidth={2.2} />
+                  <Text style={styles.humidityText} numberOfLines={1}>
+                    {reading?.humidity ? `Kelembapan ${reading.humidity}` : 'Kelembapan —'}
                   </Text>
                 </View>
-              </View>
 
-              <Text style={styles.tempBig}>{reading?.temperature || '—'}</Text>
-
-              <View style={styles.humidityRow}>
-                <Droplets size={14} color={COLORS.info} strokeWidth={2.2} />
-                <Text style={styles.humidityText} numberOfLines={1}>
-                  {reading?.humidity ? `Kelembapan ${reading.humidity}` : 'Kelembapan —'}
+                <Text style={styles.readingMeta} numberOfLines={1}>
+                  {reading
+                    ? [reading.date, reading.time].filter(Boolean).join(' · ')
+                    : 'Ketuk untuk input'}
                 </Text>
-              </View>
-
-              <Text style={styles.readingMeta} numberOfLines={1}>
-                {reading
-                  ? [reading.date, reading.time].filter(Boolean).join(' · ')
-                  : 'Belum ada pembacaan'}
-              </Text>
-            </Card>
+              </Card>
+            </TouchableOpacity>
           );
         })}
       </View>
@@ -281,7 +340,7 @@ export default function SuhuScreen() {
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
         onSubmit={handleAddSubmit}
-        title="Input Pembacaan Suhu Server"
+        title={`Input Suhu (${selectedRoomForInput})`}
         subtitle="Formulir pencatatan suhu & kelembapan ruang server"
         fields={[
           {
@@ -289,7 +348,7 @@ export default function SuhuScreen() {
             label: 'Pilih Ruangan',
             type: 'chip',
             chipOptions: ['R. Server Lantai 5', 'R. 610 Kaca'],
-            initialValue: 'R. Server Lantai 5',
+            initialValue: selectedRoomForInput,
           },
           { key: 'temperature', label: 'Nilai Suhu (°C)', placeholder: 'Contoh: 22.5', keyboardType: 'numeric', required: true },
           { key: 'humidity', label: 'Kelembapan (%)', placeholder: 'Contoh: 55%', keyboardType: 'numeric' },
@@ -304,6 +363,13 @@ export default function SuhuScreen() {
           { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
         ]}
       />
+
+      <PrintPreviewModal
+        visible={printModalVisible}
+        onClose={() => setPrintModalVisible(false)}
+        moduleName="Suhu Server"
+        items={printItems}
+      />
     </SafeAreaView>
   );
 }
@@ -313,11 +379,11 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   content: { padding: 16, paddingBottom: 32 },
   headerWrap: { marginBottom: 12 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
   headerIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: COLORS.primarySoft,
     borderWidth: 1,
     borderColor: COLORS.primaryBorder,
@@ -326,47 +392,58 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   titleTextWrap: { flex: 1, minWidth: 0 },
-  title: { fontSize: 22, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
-  subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 2 },
+  title: { fontSize: 21, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
+  subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  actionIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 13,
+    paddingHorizontal: 11,
     paddingVertical: 8,
-    borderRadius: 12,
-    flexShrink: 0,
+    borderRadius: 10,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  heroGrid: { flexDirection: 'row', gap: 12, marginBottom: 20 },
+  addBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  heroGrid: { flexDirection: 'row', gap: 10, marginBottom: 18 },
+  roomCardTouch: { flex: 1, minWidth: 0 },
   roomCard: { flex: 1, minWidth: 0 },
   roomTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 8,
-    gap: 4,
+    gap: 2,
   },
-  roomName: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary, flex: 1, minWidth: 0 },
+  roomName: { fontSize: 11.5, fontWeight: '700', color: COLORS.textSecondary, flex: 1, minWidth: 0 },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
     borderRadius: 999,
     flexShrink: 0,
   },
   badgeSuccess: { backgroundColor: COLORS.successBg },
   badgeDanger: { backgroundColor: COLORS.dangerBg },
-  statusBadgeText: { fontSize: 9.5, fontWeight: '800', textTransform: 'uppercase' },
+  statusBadgeText: { fontSize: 9, fontWeight: '800', textTransform: 'uppercase' },
   textSuccess: { color: '#047857' },
   textDanger: { color: '#B91C1C' },
-  tempBig: { fontSize: 24, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
-  humidityRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
-  humidityText: { fontSize: 11.5, color: COLORS.textSecondary, fontWeight: '600', flex: 1 },
-  readingMeta: { fontSize: 11, color: COLORS.textMuted, marginTop: 4 },
+  tempBig: { fontSize: 22, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
+  humidityRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 },
+  humidityText: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '600', flex: 1 },
+  readingMeta: { fontSize: 10.5, color: COLORS.textMuted, marginTop: 4 },
   filterSection: { gap: 8, marginBottom: 4 },
   footerWrap: { marginTop: 6, gap: 12 },
   loadMoreBtn: {
@@ -411,4 +488,4 @@ const styles = StyleSheet.create({
   },
   errorText: { fontSize: 12.5, color: COLORS.danger, fontWeight: '600' },
   actionStack: { gap: 10, marginTop: 14 },
-})
+});

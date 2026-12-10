@@ -67,6 +67,18 @@ type AppState = {
   updateWorkItem: (index: number, updated: Partial<WorkItem>) => Promise<void>;
   updateReimbursementItem: (index: number, updated: Partial<ReimbursementItem>) => Promise<void>;
   updateRequestItem: (index: number, updated: Partial<RequestItem>) => Promise<void>;
+  deleteWorkItem: (index: number) => Promise<void>;
+  deleteAllWork: () => Promise<void>;
+  deleteServerReading: (index: number) => Promise<void>;
+  deleteAllServerReadings: () => Promise<void>;
+  deleteAttendanceItem: (index: number) => Promise<void>;
+  deleteAllAttendance: () => Promise<void>;
+  deleteReimbursementItem: (index: number) => Promise<void>;
+  deleteAllReimbursement: () => Promise<void>;
+  deleteRequestItem: (index: number) => Promise<void>;
+  deleteAllRequests: () => Promise<void>;
+  deleteInternetEntry: (id: string) => Promise<void>;
+  deleteAllInternet: () => Promise<void>;
 };
 
 let activeRequest: Promise<void> | null = null;
@@ -352,5 +364,121 @@ export const useAppStore = create<AppState>((set, get) => ({
       await saveLocalCustomItems(LOCAL_STORAGE_KEYS.request, custom);
       await get().load(true);
     }
+  },
+
+  deleteWorkItem: async (index) => {
+    const list = [...(get().normalized?.work ?? [])];
+    if (index >= 0 && index < list.length) {
+      list.splice(index, 1);
+      const custom = [...get().customWork];
+      if (index < custom.length) custom.splice(index, 1);
+      set({ customWork: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.work, custom);
+      const currentNormalized = get().normalized;
+      if (currentNormalized) set({ normalized: { ...currentNormalized, work: list } });
+    }
+  },
+
+  deleteAllWork: async () => {
+    set({ customWork: [] });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.work, []);
+    const currentNormalized = get().normalized;
+    if (currentNormalized) set({ normalized: { ...currentNormalized, work: [] } });
+  },
+
+  deleteServerReading: async (index) => {
+    const list = [...(get().normalized?.server ?? [])];
+    if (index >= 0 && index < list.length) {
+      list.splice(index, 1);
+      const custom = [...get().customServer];
+      if (index < custom.length) custom.splice(index, 1);
+      set({ customServer: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.server, custom);
+      const currentNormalized = get().normalized;
+      if (currentNormalized) set({ normalized: { ...currentNormalized, server: list } });
+    }
+  },
+
+  deleteAllServerReadings: async () => {
+    set({ customServer: [] });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.server, []);
+    const currentNormalized = get().normalized;
+    if (currentNormalized) set({ normalized: { ...currentNormalized, server: [] } });
+  },
+
+  deleteAttendanceItem: async (index) => {
+    const list = [...(get().normalized?.attendance ?? [])];
+    if (index >= 0 && index < list.length) {
+      list.splice(index, 1);
+      const custom = [...get().customAttendance];
+      if (index < custom.length) custom.splice(index, 1);
+      set({ customAttendance: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.attendance, custom);
+      const currentNormalized = get().normalized;
+      if (currentNormalized) set({ normalized: { ...currentNormalized, attendance: list } });
+    }
+  },
+
+  deleteAllAttendance: async () => {
+    set({ customAttendance: [] });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.attendance, []);
+    const currentNormalized = get().normalized;
+    if (currentNormalized) set({ normalized: { ...currentNormalized, attendance: [] } });
+  },
+
+  deleteReimbursementItem: async (index) => {
+    const list = [...(get().normalized?.reimbursement ?? [])];
+    if (index >= 0 && index < list.length) {
+      list.splice(index, 1);
+      const custom = [...get().customReimbursement];
+      if (index < custom.length) custom.splice(index, 1);
+      set({ customReimbursement: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.reimbursement, custom);
+      const currentNormalized = get().normalized;
+      if (currentNormalized) set({ normalized: { ...currentNormalized, reimbursement: list } });
+    }
+  },
+
+  deleteAllReimbursement: async () => {
+    set({ customReimbursement: [] });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.reimbursement, []);
+    const currentNormalized = get().normalized;
+    if (currentNormalized) set({ normalized: { ...currentNormalized, reimbursement: [] } });
+  },
+
+  deleteRequestItem: async (index) => {
+    const list = [...(get().normalized?.items ?? [])];
+    if (index >= 0 && index < list.length) {
+      list.splice(index, 1);
+      const custom = [...get().customRequest];
+      if (index < custom.length) custom.splice(index, 1);
+      set({ customRequest: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.request, custom);
+      const currentNormalized = get().normalized;
+      if (currentNormalized) set({ normalized: { ...currentNormalized, items: list } });
+    }
+  },
+
+  deleteAllRequests: async () => {
+    set({ customRequest: [] });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.request, []);
+    const currentNormalized = get().normalized;
+    if (currentNormalized) set({ normalized: { ...currentNormalized, items: [] } });
+  },
+
+  deleteInternetEntry: async (id) => {
+    const list = (get().normalized?.internet ?? []).filter((item) => item.id !== id);
+    const custom = get().customInternet.filter((item) => item.id !== id);
+    set({ customInternet: custom });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.internet, custom);
+    const currentNormalized = get().normalized;
+    if (currentNormalized) set({ normalized: { ...currentNormalized, internet: list } });
+  },
+
+  deleteAllInternet: async () => {
+    set({ customInternet: [] });
+    await saveLocalCustomItems(LOCAL_STORAGE_KEYS.internet, []);
+    const currentNormalized = get().normalized;
+    if (currentNormalized) set({ normalized: { ...currentNormalized, internet: [] } });
   },
 }));
