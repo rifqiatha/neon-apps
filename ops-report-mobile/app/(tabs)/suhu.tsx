@@ -15,8 +15,8 @@ import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
 import type { ServerReading } from '../../services/api';
 
-const ROOMS = ['Lantai 5', 'R.610 Kaca'];
-const ROOM_FILTERS = ['Semua', 'Lantai 5', 'R.610 Kaca'];
+const ROOMS = ['R. Server Lantai 5', 'R. 610 Kaca'];
+const ROOM_FILTERS = ['Semua', 'R. Server Lantai 5', 'R. 610 Kaca'];
 const PAGE_SIZE = 40;
 
 export default function SuhuScreen() {
@@ -33,7 +33,7 @@ export default function SuhuScreen() {
     () =>
       ROOMS.map((room) => ({
         room,
-        reading: rows.find((r) => r.room.toLowerCase() === room.toLowerCase() && r.hasReading) ?? null,
+        reading: rows.find((r) => r.room.toLowerCase().includes(room.toLowerCase().replace('r. server ', '')) && r.hasReading) ?? null,
       })),
     [rows],
   );
@@ -41,7 +41,8 @@ export default function SuhuScreen() {
   const historyRows = useMemo(() => {
     const filled = rows.filter((row) => row.hasReading || row.isHoliday);
     if (roomFilter === 'Semua') return filled;
-    return filled.filter((row) => row.room.toLowerCase() === roomFilter.toLowerCase());
+    const cleanFilter = roomFilter.toLowerCase().replace('r. server ', '');
+    return filled.filter((row) => row.room.toLowerCase().includes(cleanFilter));
   }, [rows, roomFilter]);
 
   const pagedRows = useMemo(
@@ -61,7 +62,7 @@ export default function SuhuScreen() {
     const formattedTemp = data.temperature.includes('°C') ? data.temperature : `${data.temperature}°C`;
     const formattedHumidity = data.humidity ? (data.humidity.includes('%') ? data.humidity : `${data.humidity}%`) : '50%';
     await addServerReading({
-      room: data.room || 'Lantai 5',
+      room: data.room || 'R. Server Lantai 5',
       temperature: formattedTemp,
       humidity: formattedHumidity,
       status: data.status || 'Normal',
@@ -101,9 +102,9 @@ export default function SuhuScreen() {
           <Thermometer size={22} color={COLORS.primary} strokeWidth={2.3} />
         </View>
         <View style={styles.titleTextWrap}>
-          <Text style={styles.title}>Suhu Server</Text>
-          <Text style={styles.subtitle}>
-            Monitoring ruang Lantai 5 & R.610 Kaca
+          <Text style={styles.title} numberOfLines={1}>Suhu Server</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            Monitoring R. Server Lantai 5 & R. 610 Kaca
           </Text>
         </View>
         <TouchableOpacity
@@ -122,14 +123,14 @@ export default function SuhuScreen() {
           return (
             <Card key={room} style={styles.roomCard} padding={14}>
               <View style={styles.roomTopRow}>
-                <Text style={styles.roomName}>{room}</Text>
+                <Text style={styles.roomName} numberOfLines={1}>{room}</Text>
                 <View style={[styles.statusBadge, abnormal ? styles.badgeDanger : styles.badgeSuccess]}>
                   {abnormal ? (
                     <AlertTriangle size={12} color="#B91C1C" strokeWidth={2.4} />
                   ) : (
                     <CheckCircle2 size={12} color="#047857" strokeWidth={2.4} />
                   )}
-                  <Text style={[styles.statusBadgeText, abnormal ? styles.textDanger : styles.textSuccess]}>
+                  <Text style={[styles.statusBadgeText, abnormal ? styles.textDanger : styles.textSuccess]} numberOfLines={1}>
                     {reading?.status || '—'}
                   </Text>
                 </View>
@@ -139,7 +140,7 @@ export default function SuhuScreen() {
 
               <View style={styles.humidityRow}>
                 <Droplets size={14} color={COLORS.info} strokeWidth={2.2} />
-                <Text style={styles.humidityText}>
+                <Text style={styles.humidityText} numberOfLines={1}>
                   {reading?.humidity ? `Kelembapan ${reading.humidity}` : 'Kelembapan —'}
                 </Text>
               </View>
@@ -287,8 +288,8 @@ export default function SuhuScreen() {
             key: 'room',
             label: 'Pilih Ruangan',
             type: 'chip',
-            chipOptions: ['Lantai 5', 'R.610 Kaca'],
-            initialValue: 'Lantai 5',
+            chipOptions: ['R. Server Lantai 5', 'R. 610 Kaca'],
+            initialValue: 'R. Server Lantai 5',
           },
           { key: 'temperature', label: 'Nilai Suhu (°C)', placeholder: 'Contoh: 22.5', keyboardType: 'numeric', required: true },
           { key: 'humidity', label: 'Kelembapan (%)', placeholder: 'Contoh: 55%', keyboardType: 'numeric' },
@@ -312,7 +313,7 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   content: { padding: 16, paddingBottom: 32 },
   headerWrap: { marginBottom: 12 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   headerIcon: {
     width: 44,
     height: 44,
@@ -322,10 +323,11 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  titleTextWrap: { flex: 1 },
-  title: { fontSize: 25, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
-  subtitle: { fontSize: 13.5, color: COLORS.textMuted, marginTop: 2 },
+  titleTextWrap: { flex: 1, minWidth: 0 },
+  title: { fontSize: 22, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
+  subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 2 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -334,10 +336,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 12,
+    flexShrink: 0,
   },
   addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   heroGrid: { flexDirection: 'row', gap: 12, marginBottom: 20 },
-  roomCard: { flex: 1 },
+  roomCard: { flex: 1, minWidth: 0 },
   roomTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -345,24 +348,25 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     gap: 4,
   },
-  roomName: { fontSize: 13, fontWeight: '700', color: COLORS.textSecondary, flex: 1 },
+  roomName: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary, flex: 1, minWidth: 0 },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 7,
+    paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 999,
+    flexShrink: 0,
   },
   badgeSuccess: { backgroundColor: COLORS.successBg },
   badgeDanger: { backgroundColor: COLORS.dangerBg },
-  statusBadgeText: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
+  statusBadgeText: { fontSize: 9.5, fontWeight: '800', textTransform: 'uppercase' },
   textSuccess: { color: '#047857' },
   textDanger: { color: '#B91C1C' },
-  tempBig: { fontSize: 26, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
+  tempBig: { fontSize: 24, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
   humidityRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
-  humidityText: { fontSize: 12, color: COLORS.textSecondary, fontWeight: '600' },
-  readingMeta: { fontSize: 11.5, color: COLORS.textMuted, marginTop: 4 },
+  humidityText: { fontSize: 11.5, color: COLORS.textSecondary, fontWeight: '600', flex: 1 },
+  readingMeta: { fontSize: 11, color: COLORS.textMuted, marginTop: 4 },
   filterSection: { gap: 8, marginBottom: 4 },
   footerWrap: { marginTop: 6, gap: 12 },
   loadMoreBtn: {
@@ -401,10 +405,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerBg,
     borderWidth: 1,
     borderColor: COLORS.dangerBorder,
-    borderRadius: 12,
     padding: 12,
+    borderRadius: 12,
     marginTop: 10,
   },
   errorText: { fontSize: 12.5, color: COLORS.danger, fontWeight: '600' },
   actionStack: { gap: 10, marginTop: 14 },
-});
+})

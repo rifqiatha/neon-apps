@@ -27,7 +27,7 @@ import { useAppStore } from '../../store/state';
 import { Card, EmptyState, FormModal, ListItem, SectionHeader, StatCard } from '../../components';
 import { COLORS } from '../../constants/colors';
 
-const ROOMS = ['Lantai 5', 'R.610 Kaca'];
+const ROOMS = ['R. Server Lantai 5', 'R. 610 Kaca'];
 
 export default function RingkasanScreen() {
   const router = useRouter();
@@ -56,7 +56,7 @@ export default function RingkasanScreen() {
     () =>
       ROOMS.map((room) => {
         const latest = server.find(
-          (row) => row.room.toLowerCase() === room.toLowerCase() && row.hasReading,
+          (row) => row.room.toLowerCase().includes(room.toLowerCase().replace('r. server ', '')) && row.hasReading,
         );
         return { room, reading: latest ?? null };
       }),
@@ -77,7 +77,7 @@ export default function RingkasanScreen() {
   const handleAddWorkSubmit = async (data: Record<string, string>) => {
     await addWorkItem({
       title: data.title,
-      category: data.category || 'Pemeliharaan',
+      category: data.category || 'Lain-lain',
       problem: data.problem || '—',
       solution: data.solution || '—',
       date: data.date,
@@ -97,7 +97,7 @@ export default function RingkasanScreen() {
           <View style={styles.heroTop}>
             <View style={styles.heroBadge}>
               <View style={[styles.dot, { backgroundColor: error ? COLORS.warning : '#34D399' }]} />
-              <Text style={styles.heroBadgeText}>
+              <Text style={styles.heroBadgeText} numberOfLines={1}>
                 {syncTimeText ? `Sinkron ${syncTimeText}` : 'Siap menyinkronkan'}
               </Text>
             </View>
@@ -191,7 +191,7 @@ export default function RingkasanScreen() {
                     </Text>
                   </View>
                 </View>
-                <Text style={styles.roomName}>{room}</Text>
+                <Text style={styles.roomName} numberOfLines={1}>{room}</Text>
                 <Text style={styles.roomTemp}>{reading?.temperature || '—'}</Text>
                 <Text style={styles.roomMeta} numberOfLines={1}>
                   {reading
@@ -306,18 +306,18 @@ export default function RingkasanScreen() {
         onClose={() => setModalVisible(false)}
         onSubmit={handleAddWorkSubmit}
         title="Input Laporan Pekerjaan Baru"
-        subtitle="Tambahkan catatan aktivitas pekerjaan harian"
+        subtitle="Formulir pencatatan aktivitas pekerjaan & perbaikan"
         fields={[
-          { key: 'title', label: 'Judul Pekerjaan', placeholder: 'Contoh: Pemeliharaan Router Lantai 5', required: true },
+          { key: 'title', label: 'Judul Pekerjaan', placeholder: 'Contoh: Perbaikan UPS Ruang Server 610', required: true },
           {
             key: 'category',
-            label: 'Kategori Pekerjaan',
+            label: 'Kategori',
             type: 'chip',
-            chipOptions: ['Pemeliharaan', 'Perbaikan', 'Pemasangan', 'Monitoring', 'Lain-lain'],
-            initialValue: 'Pemeliharaan',
+            chipOptions: ['Lain-lain', 'IP-PBX', 'CCTV', 'Network'],
+            initialValue: 'Lain-lain',
           },
-          { key: 'problem', label: 'Detail Masalah / Kendala', placeholder: 'Jelaskan kendala jika ada...', multiline: true },
-          { key: 'solution', label: 'Solusi / Tindak Lanjut', placeholder: 'Langkah penyelesaian...', multiline: true },
+          { key: 'problem', label: 'Detail Masalah / Gejala', placeholder: 'Uraian permasalahan...', multiline: true },
+          { key: 'solution', label: 'Solusi & Tindakan Harian', placeholder: 'Tindakan perbaikan...', multiline: true },
           { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
         ]}
       />
@@ -354,9 +354,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
     gap: 6,
+    flex: 1,
+    marginRight: 8,
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  heroBadgeText: { color: '#EFF6FF', fontSize: 11.5, fontWeight: '700' },
+  heroBadgeText: { color: '#EFF6FF', fontSize: 11.5, fontWeight: '700', flex: 1 },
   refreshChip: {
     flexDirection: 'row',
     alignItems: 'center',

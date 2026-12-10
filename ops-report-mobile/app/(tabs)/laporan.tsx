@@ -48,7 +48,7 @@ export default function LaporanScreen() {
   const handleAddSubmit = async (data: Record<string, string>) => {
     await addWorkItem({
       title: data.title,
-      category: data.category || 'Pemeliharaan',
+      category: data.category || 'Lain-lain',
       problem: data.problem || '—',
       solution: data.solution || '—',
       date: data.date,
@@ -126,13 +126,13 @@ export default function LaporanScreen() {
         title="Input Laporan Pekerjaan Baru"
         subtitle="Formulir pencatatan aktivitas pekerjaan & perbaikan"
         fields={[
-          { key: 'title', label: 'Judul Pekerjaan', placeholder: 'Contoh: Perbaikan UPS Ruang Server 610', required: true },
+          { key: 'title', label: 'Judul Pekerjaan', placeholder: 'Contoh: Pengecekan perangkat network', required: true },
           {
             key: 'category',
             label: 'Kategori',
             type: 'chip',
-            chipOptions: ['Pemeliharaan', 'Perbaikan', 'Pemasangan', 'Monitoring', 'Lain-lain'],
-            initialValue: 'Pemeliharaan',
+            chipOptions: ['Lain-lain', 'IP-PBX', 'CCTV', 'Network'],
+            initialValue: 'Lain-lain',
           },
           { key: 'problem', label: 'Detail Masalah / Gejala', placeholder: 'Uraian permasalahan...', multiline: true },
           { key: 'solution', label: 'Solusi & Tindakan Harian', placeholder: 'Tindakan perbaikan...', multiline: true },
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 4,
   },
-  headerText: { flex: 1 },
+  headerText: { flex: 1, marginRight: 8 },
   title: { fontSize: 26, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
   subtitle: { marginTop: 3, fontSize: 13.5, color: COLORS.textMuted },
   addBtn: {
