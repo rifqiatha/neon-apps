@@ -343,8 +343,16 @@ function workRow(row: unknown): WorkItem {
 function serverRow(row: unknown): ServerReading | null {
   if (!Array.isArray(row)) return null;
   const date = text(row[0]).trim();
-  const room = text(row[1]).trim();
-  if (!date || !room) return null;
+  const rawRoom = text(row[1]).trim();
+  if (!date || !rawRoom) return null;
+
+  let room = rawRoom;
+  const lower = rawRoom.toLowerCase();
+  if (lower.includes('610') || lower.includes('kaca')) {
+    room = 'R. 610 Kaca';
+  } else if (lower.includes('lantai 5') || lower.includes('l5') || lower.includes('server')) {
+    room = 'R. Server Lantai 5';
+  }
 
   const time = text(row[2]).trim();
   const temperature = cleanTemperatureText(row[3]);

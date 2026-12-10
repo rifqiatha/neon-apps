@@ -64,6 +64,9 @@ type AppState = {
   addReimbursementItem: (item: Omit<ReimbursementItem, 'sortKey' | 'nomor'>) => Promise<void>;
   addRequestItem: (item: Omit<RequestItem, 'sortKey' | 'nomor'>) => Promise<void>;
   addInternetEntry: (item: Omit<InternetEntry, 'sortKey' | 'id' | 'time' | 'morningTime' | 'afternoonTime'>) => Promise<void>;
+  updateWorkItem: (index: number, updated: Partial<WorkItem>) => Promise<void>;
+  updateReimbursementItem: (index: number, updated: Partial<ReimbursementItem>) => Promise<void>;
+  updateRequestItem: (index: number, updated: Partial<RequestItem>) => Promise<void>;
 };
 
 let activeRequest: Promise<void> | null = null;
@@ -117,7 +120,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
         const baseNormalized = normalizeState(state, internet);
 
-        // Merge custom user entries with server response data
         const mergedNormalized = {
           ...baseNormalized,
           work: [...localWork, ...baseNormalized.work],
@@ -246,7 +248,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   addReimbursementItem: async (newItem) => {
     const count = get().customReimbursement.length + (get().normalized?.reimbursement.length ?? 0) + 1;
-    const nomor = `RMB-${String(count).padStart(3, '0')}`;
+    const nomor = `RB-2026-${String(count).padStart(3, '0')}`;
     const fullItem: ReimbursementItem = {
       ...newItem,
       nomor,
@@ -270,7 +272,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   addRequestItem: async (newItem) => {
     const count = get().customRequest.length + (get().normalized?.items.length ?? 0) + 1;
-    const nomor = `REQ-${String(count).padStart(3, '0')}`;
+    const nomor = `PB-2026-${String(count).padStart(3, '0')}`;
     const fullItem: RequestItem = {
       ...newItem,
       nomor,
@@ -313,6 +315,42 @@ export const useAppStore = create<AppState>((set, get) => ({
           internet: [fullItem, ...currentNormalized.internet],
         },
       });
+    }
+  },
+
+  updateWorkItem: async (index, updatedFields) => {
+    const custom = [...get().customWork];
+    if (index >= 0 && index < custom.length) {
+      custom[index] = { ...custom[index], ...updatedFields };
+      set({ customWork: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.work, custom);
+      await get().load(true);
+    }
+  },
+
+  updateReimbursementItem: async (index, updatedFields) => {
+    const custom = [...get().customReimbursement];
+    if (index >= 0 && index < custom.length) {
+      const totalRaw = updatedFields.total;
+      const formattedTotal = totalRaw
+        ? totalRaw.startsWith('Rp')
+          ? totalRaw
+          : `Rp${Number(totalRaw.replace(/\D/g, '') || 0).toLocaleString('id-ID')}`
+        : custom[index].total;
+      custom[index] = { ...custom[index], ...updatedFields, total: formattedTotal };
+      set({ customReimbursement: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.reimbursement, custom);
+      await get().load(true);
+    }
+  },
+
+  updateRequestItem: async (index, updatedFields) => {
+    const custom = [...get().customRequest];
+    if (index >= 0 && index < custom.length) {
+      custom[index] = { ...custom[index], ...updatedFields };
+      set({ customRequest: custom });
+      await saveLocalCustomItems(LOCAL_STORAGE_KEYS.request, custom);
+      await get().load(true);
     }
   },
 }));
