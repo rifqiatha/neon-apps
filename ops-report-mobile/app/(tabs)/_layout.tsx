@@ -68,7 +68,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="absensi" options={{ title: 'Absensi', tabBarIcon: icon(Clock3) }} />
       <Tabs.Screen name="laporan" options={{ title: 'Laporan', tabBarIcon: icon(ClipboardList) }} />
       <Tabs.Screen name="suhu" options={{ title: 'Suhu', tabBarIcon: icon(Thermometer) }} />
-      <Tabs.Screen name="pengaturan" options={{ title: 'Menu', tabBarIcon: icon(LayoutGrid) }} />
+      <Tabs.Screen name="menu" options={{ title: 'Menu', tabBarIcon: icon(LayoutGrid) }} />
+      <Tabs.Screen name="pengaturan" options={{ href: null }} />
     </Tabs>
   );
 }
