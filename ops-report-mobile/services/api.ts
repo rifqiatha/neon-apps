@@ -33,7 +33,7 @@ export type ApiInternetState = {
   state?: Record<string, unknown> | null;
 };
 
-const timeoutMs = 20_000;
+const timeoutMs = 6_000;
 
 function apiError(status: number, statusText: string) {
   if (status === 401 || status === 403) {

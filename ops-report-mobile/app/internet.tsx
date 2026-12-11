@@ -1,4 +1,5 @@
 import {
+  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -9,23 +10,29 @@ import {
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Plus, Wifi } from 'lucide-react-native';
+import { ArrowLeft, Plus, Printer, Trash2, Wifi } from 'lucide-react-native';
 import { useAppState } from '../hooks/useAppState';
 import { useAppStore } from '../store/state';
-import { EmptyState, FilterChips, ListItem, SearchBar } from '../components';
-import { FormModal } from '../components/FormModal';
+import { Card, DropdownFilter, EmptyState, FilterChips, FormModal, ListItem, PrintPreviewModal, SearchBar } from '../components';
 import { COLORS } from '../constants/colors';
 
 const TYPE_FILTERS = ['Semua', 'Checklist', 'Speedtest'];
+const MONTHS = ['Semua', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const YEARS = ['Semua', '2026', '2025', '2024'];
 
 export default function InternetScreen() {
   const router = useRouter();
   const { normalized, loading, error, refresh } = useAppState();
   const addInternetEntry = useAppStore((state) => state.addInternetEntry);
+  const deleteAllInternet = useAppStore((state) => state.deleteAllInternet);
+
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('Semua');
+  const [selectedMonth, setSelectedMonth] = useState('Semua');
+  const [selectedYear, setSelectedYear] = useState('2026');
   const [limit, setLimit] = useState(40);
   const [modalVisible, setModalVisible] = useState(false);
+  const [printModalVisible, setPrintModalVisible] = useState(false);
 
   const entries = useMemo(() => normalized?.internet ?? [], [normalized?.internet]);
 
@@ -33,6 +40,23 @@ export default function InternetScreen() {
     const q = query.trim().toLowerCase();
     return entries.filter((item) => {
       if (typeFilter !== 'Semua' && item.type !== typeFilter.toLowerCase()) return false;
+      // Month filter
+      if (selectedMonth !== 'Semua') {
+        const targetIdx = MONTHS.indexOf(selectedMonth);
+        const d = item.date || '';
+        const lower = d.toLowerCase();
+        const monthShort = selectedMonth.toLowerCase().slice(0, 3);
+        const matchMonth =
+          lower.includes(monthShort) ||
+          lower.includes(`/${String(targetIdx).padStart(2, '0')}/`) ||
+          lower.includes(`-${String(targetIdx).padStart(2, '0')}-`) ||
+          lower.includes(`/${targetIdx}/`);
+        if (!matchMonth) return false;
+      }
+      // Year filter
+      if (selectedYear !== 'Semua') {
+        if (!(item.date || '').includes(selectedYear)) return false;
+      }
       if (!q) return true;
       return (
         item.area.toLowerCase().includes(q) ||
@@ -42,7 +66,7 @@ export default function InternetScreen() {
         item.status.toLowerCase().includes(q)
       );
     });
-  }, [entries, query, typeFilter]);
+  }, [entries, query, typeFilter, selectedMonth, selectedYear]);
 
   const paged = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
 
@@ -63,6 +87,25 @@ export default function InternetScreen() {
     });
   };
 
+  const handleDeleteAll = () => {
+    Alert.alert('Hapus Semua Data', 'Apakah Anda yakin ingin menghapus semua catatan cek internet?', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Hapus Semua', style: 'destructive', onPress: () => void deleteAllInternet() },
+    ]);
+  };
+
+  const printItems = useMemo(
+    () =>
+      filtered.map((item) => ({
+        title: `${item.activity} (${item.area})`,
+        subtitle: `Catatan: ${item.notes || '—'}`,
+        status: item.status,
+        rightText: item.morningSpeed || item.afternoonSpeed || item.type,
+        date: item.date,
+      })),
+    [filtered],
+  );
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.topBar}>
@@ -74,19 +117,35 @@ export default function InternetScreen() {
           <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
         </TouchableOpacity>
         <View style={styles.topText}>
-          <Text style={styles.title}>Cek Internet</Text>
-          <Text style={styles.subtitle}>
+          <Text style={styles.title} numberOfLines={1}>Cek Internet</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
             {filtered.length} dari {entries.length} catatan jaringan
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.addBtn}
-          onPress={() => setModalVisible(true)}
-          activeOpacity={0.8}
-        >
-          <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
-          <Text style={styles.addBtnText}>Tambah</Text>
-        </TouchableOpacity>
+        <View style={styles.topActions}>
+          <TouchableOpacity
+            style={styles.actionIconBtn}
+            onPress={() => setPrintModalVisible(true)}
+            accessibilityLabel="Cetak Laporan Bulanan"
+          >
+            <Printer size={18} color={COLORS.success} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionIconBtn}
+            onPress={handleDeleteAll}
+            accessibilityLabel="Hapus Semua"
+          >
+            <Trash2 size={18} color={COLORS.danger} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.addBtn}
+            onPress={() => setModalVisible(true)}
+            activeOpacity={0.8}
+          >
+            <Plus size={16} color="#FFFFFF" strokeWidth={2.4} />
+            <Text style={styles.addBtnText}>Tambah</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <FlatList
@@ -129,6 +188,13 @@ export default function InternetScreen() {
         }
         ListHeaderComponent={
           <View style={styles.controls}>
+            <Card style={styles.filterCard} padding={12}>
+              <View style={styles.filterRow}>
+                <DropdownFilter label="Bulan" options={MONTHS} selected={selectedMonth} onSelect={setSelectedMonth} />
+                <DropdownFilter label="Tahun" options={YEARS} selected={selectedYear} onSelect={setSelectedYear} />
+              </View>
+            </Card>
+
             <SearchBar
               value={query}
               onChangeText={setQuery}
@@ -206,6 +272,13 @@ export default function InternetScreen() {
           { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
         ]}
       />
+
+      <PrintPreviewModal
+        visible={printModalVisible}
+        onClose={() => setPrintModalVisible(false)}
+        moduleName="Cek Internet"
+        items={printItems}
+      />
     </SafeAreaView>
   );
 }
@@ -218,36 +291,50 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
-    gap: 12,
+    gap: 8,
     backgroundColor: COLORS.background,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  topText: { flex: 1, minWidth: 0 },
+  title: { fontSize: 19, fontWeight: '800', color: COLORS.text },
+  subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  actionIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  topText: { flex: 1 },
-  title: { fontSize: 20, fontWeight: '800', color: COLORS.text },
-  subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 1 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 13,
+    paddingHorizontal: 11,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: 10,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  addBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
   list: { flex: 1 },
   controls: { gap: 10, marginBottom: 14 },
+  filterCard: { marginBottom: 10, backgroundColor: COLORS.surface },
+  filterRow: { flexDirection: 'row', gap: 10 },
   content: { padding: 16, paddingBottom: 28 },
   emptyContent: { flexGrow: 1, padding: 16 },
   loadMoreBtn: {

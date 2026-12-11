@@ -2,7 +2,6 @@ import {
   Alert,
   FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,7 +10,7 @@ import {
 import React, { useCallback, useMemo, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertTriangle, CheckCircle2, Droplets, Plus, Printer, Thermometer, Trash2 } from 'lucide-react-native';
-import { Card, EmptyState, FilterChips, FormModal, ListItem, PrintPreviewModal, SectionHeader, SyncButton } from '../../components';
+import { Card, DropdownFilter, EmptyState, FormModal, ListItem, PrintPreviewModal, SectionHeader, SyncButton } from '../../components';
 import { COLORS } from '../../constants/colors';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
@@ -239,59 +238,21 @@ export default function SuhuScreen() {
         })}
       </View>
 
-      {/* Website style filter bar: Bulan, Tahun, Ruangan */}
+      {/* Website style dropdown filter card */}
       <Card style={styles.filterCard} padding={14}>
         <Text style={styles.filterCardTitle}>Filter Data Suhu</Text>
         <View style={styles.filterRow}>
-          <View style={styles.filterGroup}>
-            <Text style={styles.filterLabel}>Bulan</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
-              {MONTHS.map((m) => {
-                const active = m === selectedMonth;
-                return (
-                  <TouchableOpacity
-                    key={m}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => setSelectedMonth(m)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{m}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          <View style={styles.filterGroup}>
-            <Text style={styles.filterLabel}>Tahun</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
-              {YEARS.map((y) => {
-                const active = y === selectedYear;
-                return (
-                  <TouchableOpacity
-                    key={y}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => setSelectedYear(y)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{y}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          <View style={styles.filterGroup}>
-            <Text style={styles.filterLabel}>Ruangan</Text>
-            <FilterChips
-              options={ROOM_FILTERS}
-              selected={roomFilter}
-              onSelect={(val) => {
-                setRoomFilter(val);
-                setVisibleCount(PAGE_SIZE);
-              }}
-            />
-          </View>
+          <DropdownFilter label="Bulan" options={MONTHS} selected={selectedMonth} onSelect={setSelectedMonth} />
+          <DropdownFilter label="Tahun" options={YEARS} selected={selectedYear} onSelect={setSelectedYear} />
+          <DropdownFilter
+            label="Ruangan"
+            options={ROOM_FILTERS}
+            selected={roomFilter}
+            onSelect={(val) => {
+              setRoomFilter(val);
+              setVisibleCount(PAGE_SIZE);
+            }}
+          />
         </View>
       </Card>
 
@@ -525,22 +486,8 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
   },
-  filterCardTitle: { fontSize: 13, fontWeight: '800', color: COLORS.text, marginBottom: 8 },
+  filterCardTitle: { fontSize: 13, fontWeight: '800', color: COLORS.text, marginBottom: 10 },
   filterRow: { gap: 10 },
-  filterGroup: { gap: 4 },
-  filterLabel: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted },
-  chipScroll: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: COLORS.surfaceMuted,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  chipText: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
   sectionHeaderWrap: { marginTop: 4 },
   footerWrap: { marginTop: 6, gap: 12 },
   loadMoreBtn: {
