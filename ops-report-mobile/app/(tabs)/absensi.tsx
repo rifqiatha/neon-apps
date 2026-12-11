@@ -2,13 +2,15 @@ import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } fr
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus } from 'lucide-react-native';
+import { Plus, Printer } from 'lucide-react-native';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
-import { EmptyState, FilterChips, FormModal, ListItem, SearchBar } from '../../components';
+import { Card, DropdownFilter, EmptyState, FilterChips, FormModal, ListItem, PrintPreviewModal, SearchBar } from '../../components';
 import { COLORS } from '../../constants/colors';
 
 const FILTERS = ['Semua', 'Hadir', 'Terlambat', 'Izin', 'Tidak hadir'];
+const MONTHS = ['Semua', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const YEARS = ['Semua', '2026', '2025', '2024'];
 
 export default function AbsensiScreen() {
   const { normalized, loading, error, refresh } = useAppState();
@@ -16,7 +18,10 @@ export default function AbsensiScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('Semua');
+  const [selectedMonth, setSelectedMonth] = useState('Semua');
+  const [selectedYear, setSelectedYear] = useState('2026');
   const [modalVisible, setModalVisible] = useState(false);
+  const [printModalVisible, setPrintModalVisible] = useState(false);
 
   const attendance = useMemo(() => normalized?.attendance ?? [], [normalized?.attendance]);
 
@@ -33,6 +38,23 @@ export default function AbsensiScreen() {
             return false;
           }
         }
+        // Month filter
+        if (selectedMonth !== 'Semua') {
+          const targetIdx = MONTHS.indexOf(selectedMonth);
+          const d = item.date || '';
+          const lower = d.toLowerCase();
+          const monthShort = selectedMonth.toLowerCase().slice(0, 3);
+          const matchMonth =
+            lower.includes(monthShort) ||
+            lower.includes(`/${String(targetIdx).padStart(2, '0')}/`) ||
+            lower.includes(`-${String(targetIdx).padStart(2, '0')}-`) ||
+            lower.includes(`/${targetIdx}/`);
+          if (!matchMonth) return false;
+        }
+        // Year filter
+        if (selectedYear !== 'Semua') {
+          if (!(item.date || '').includes(selectedYear)) return false;
+        }
         if (!q) return true;
         return (
           item.name.toLowerCase().includes(q) ||
@@ -40,7 +62,7 @@ export default function AbsensiScreen() {
           item.status.toLowerCase().includes(q)
         );
       });
-  }, [attendance, query, selectedFilter]);
+  }, [attendance, query, selectedFilter, selectedMonth, selectedYear]);
 
   const onRefresh = useCallback(() => {
     void refresh();
@@ -55,6 +77,17 @@ export default function AbsensiScreen() {
       status: data.status || 'Hadir',
     });
   };
+
+  const printItems = useMemo(
+    () =>
+      filtered.map(({ item }) => ({
+        title: item.name,
+        subtitle: `Masuk: ${item.timeIn || '—'} · Pulang: ${item.timeOut || '—'}`,
+        status: item.status,
+        date: item.date,
+      })),
+    [filtered],
+  );
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -94,20 +127,37 @@ export default function AbsensiScreen() {
           <View style={styles.header}>
             <View style={styles.headerTop}>
               <View style={styles.headerText}>
-                <Text style={styles.title}>Absensi</Text>
-                <Text style={styles.subtitle}>
+                <Text style={styles.title} numberOfLines={1}>Absensi</Text>
+                <Text style={styles.subtitle} numberOfLines={1}>
                   {filtered.length} dari {attendance.length} catatan kehadiran
                 </Text>
               </View>
-              <TouchableOpacity
-                style={styles.addBtn}
-                onPress={() => setModalVisible(true)}
-                activeOpacity={0.8}
-              >
-                <Plus size={18} color="#FFFFFF" strokeWidth={2.4} />
-                <Text style={styles.addBtnText}>Catat</Text>
-              </TouchableOpacity>
+              <View style={styles.headerActions}>
+                <TouchableOpacity
+                  style={styles.actionIconBtn}
+                  onPress={() => setPrintModalVisible(true)}
+                  accessibilityLabel="Cetak Laporan"
+                >
+                  <Printer size={18} color={COLORS.success} strokeWidth={2.2} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.addBtn}
+                  onPress={() => setModalVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <Plus size={16} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={styles.addBtnText}>Catat</Text>
+                </TouchableOpacity>
+              </View>
             </View>
+
+            <Card style={styles.filterCard} padding={12}>
+              <View style={styles.filterRow}>
+                <DropdownFilter label="Bulan" options={MONTHS} selected={selectedMonth} onSelect={setSelectedMonth} />
+                <DropdownFilter label="Tahun" options={YEARS} selected={selectedYear} onSelect={setSelectedYear} />
+              </View>
+            </Card>
+
             <View style={styles.controls}>
               <SearchBar value={query} onChangeText={setQuery} placeholder="Cari nama, tanggal, atau status…" />
               <FilterChips options={FILTERS} selected={selectedFilter} onSelect={setSelectedFilter} />
@@ -143,10 +193,17 @@ export default function AbsensiScreen() {
             key: 'status',
             label: 'Status Kehadiran',
             type: 'chip',
-            chipOptions: ['Hadir', 'Terlambat', 'Izin', 'Tidak hadir'],
+            chipOptions: ['Hadir', 'Terlambat', 'Izin', 'Tanggal Merah / Libur', 'Tidak hadir'],
             initialValue: 'Hadir',
           },
         ]}
+      />
+
+      <PrintPreviewModal
+        visible={printModalVisible}
+        onClose={() => setPrintModalVisible(false)}
+        moduleName="Absensi Karyawan"
+        items={printItems}
       />
     </SafeAreaView>
   );
@@ -162,22 +219,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 10,
+    gap: 8,
   },
-  headerText: { flex: 1 },
-  title: { fontSize: 26, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
-  subtitle: { marginTop: 3, fontSize: 13.5, color: COLORS.textMuted },
+  headerText: { flex: 1, minWidth: 0 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  actionIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontSize: 24, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
+  subtitle: { marginTop: 2, fontSize: 12.5, color: COLORS.textMuted },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: 10,
   },
   addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  controls: { marginTop: 14, gap: 10 },
+  filterCard: { marginBottom: 12, backgroundColor: COLORS.surface },
+  filterRow: { flexDirection: 'row', gap: 10 },
+  controls: { gap: 10 },
   avatar: {
     width: 38,
     height: 38,

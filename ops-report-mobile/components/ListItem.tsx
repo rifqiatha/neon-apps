@@ -106,10 +106,16 @@ function resolveStatusStyle(rawStatus: string): { box: ViewStyle; text: TextStyl
       text: { color: '#B91C1C' },
     };
   }
-  if (s.includes('izin') || s.includes('cuti') || s.includes('libur')) {
+  if (s.includes('izin') || s.includes('cuti')) {
     return {
-      box: { backgroundColor: COLORS.infoBg, borderColor: COLORS.infoBorder },
-      text: { color: '#1D4ED8' },
+      box: { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' },
+      text: { color: '#B45309' },
+    };
+  }
+  if (s.includes('merah') || s.includes('libur') || s.includes('tanggal merah')) {
+    return {
+      box: { backgroundColor: COLORS.dangerBg, borderColor: COLORS.dangerBorder },
+      text: { color: '#B91C1C' },
     };
   }
   return {

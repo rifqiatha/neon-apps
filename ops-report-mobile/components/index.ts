@@ -8,3 +8,4 @@ export { SearchBar } from './SearchBar';
 export { FilterChips } from './FilterChips';
 export { FormModal } from './FormModal';
 export { PrintPreviewModal } from './PrintPreviewModal';
+export { DropdownFilter } from './DropdownFilter';
