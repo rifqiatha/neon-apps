@@ -89,17 +89,44 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
   }, [items, selectedMonth, selectedYear, selectedCategory]);
 
   const handleExecutePrint = async () => {
-    const htmlRows = filteredItems
+    const tableRows = filteredItems
       .map(
         (it, idx) => `
-        <div style="padding: 10px; border-bottom: 1px solid #E2E8F0;">
-          <div style="font-weight: bold; font-size: 13px; color: #0F172A;">${idx + 1}. ${it.title}</div>
-          <div style="font-size: 11px; color: #64748B; margin-top: 2px;">${it.subtitle || ''} ${it.date ? `· ${it.date}` : ''}</div>
-          <div style="font-size: 12px; font-weight: bold; color: #0F62FE; margin-top: 4px;">${it.rightText || ''} (${it.status || 'Normal'})</div>
-        </div>
+        <tr>
+          <td style="text-align: center; font-weight: bold; width: 30px;">${idx + 1}</td>
+          <td style="width: 90px; font-weight: 600;">${it.date || '—'}</td>
+          <td>
+            <div style="font-weight: bold; color: #0F172A;">${it.title}</div>
+            <div style="font-size: 10px; color: #64748B; margin-top: 2px;">${it.subtitle || ''}</div>
+          </td>
+          <td style="width: 100px; text-align: center;">
+            <span class="badge" style="background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">${it.status || it.category || 'Normal'}</span>
+          </td>
+          <td style="width: 100px; text-align: right; font-weight: bold; color: #0A48C4;">${it.rightText || '—'}</td>
+        </tr>
       `,
       )
       .join('');
+
+    const htmlContent = `
+      <div style="margin-bottom: 12px; font-size: 12px; color: #475569;">
+        <strong>Periode:</strong> Bulan ${selectedMonth} ${selectedYear} &nbsp;·&nbsp; <strong>Kategori:</strong> ${selectedCategory} &nbsp;·&nbsp; <strong>Total Data:</strong> ${filteredItems.length} baris
+      </div>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th style="width: 30px; text-align: center;">No</th>
+            <th style="width: 90px;">Tanggal</th>
+            <th>Uraian / Judul Laporan</th>
+            <th style="width: 100px; text-align: center;">Status / Kategori</th>
+            <th style="width: 100px; text-align: right;">Keterangan</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRows || '<tr><td colspan="5" style="text-align: center; padding: 20px; color: #94A3B8;">Tidak ada data pada periode ini.</td></tr>'}
+        </tbody>
+      </table>
+    `;
 
     const textSummary = filteredItems
       .map((it, idx) => `${idx + 1}. ${it.title} - ${it.rightText || ''} [${it.status || 'Normal'}] (${it.date || ''})`)
@@ -107,7 +134,7 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
 
     await printReport(
       `Laporan ${moduleName} - ${selectedMonth} ${selectedYear}`,
-      `<h3>Filter: Bulan ${selectedMonth}, Tahun ${selectedYear}, Kategori: ${selectedCategory}</h3><div>${htmlRows || '<p>Tidak ada data pada filter ini.</p>'}</div>`,
+      htmlContent,
       `Filter: Bulan ${selectedMonth}, Tahun ${selectedYear}\n\n${textSummary}`,
     );
   };
@@ -192,7 +219,7 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
               <View style={styles.paperHeader}>
                 <View style={styles.paperBadge}>
                   <FileText size={14} color={COLORS.primary} strokeWidth={2.2} />
-                  <Text style={styles.paperBadgeText}>PRATINJAU CETAK</Text>
+                  <Text style={styles.paperBadgeText}>PRATINJAU CETAK A4</Text>
                 </View>
                 <Text style={styles.paperDate}>
                   <Calendar size={12} color={COLORS.textMuted} /> {selectedMonth} {selectedYear}
