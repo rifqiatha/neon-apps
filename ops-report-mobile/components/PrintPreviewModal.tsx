@@ -22,6 +22,7 @@ type PrintPreviewProps = {
     status?: string;
     rightText?: string;
     date?: string;
+    category?: string;
   }>;
 };
 
@@ -41,20 +42,51 @@ const MONTHS = [
   'Desember',
 ];
 
+const YEARS = ['Semua', '2026', '2025', '2024'];
+
 export function PrintPreviewModal({ visible, onClose, moduleName, items }: PrintPreviewProps) {
-  const [selectedMonth, setSelectedMonth] = useState('Semua');
+  const [selectedMonth, setSelectedMonth] = useState('Desember');
+  const [selectedYear, setSelectedYear] = useState('2026');
+  const [selectedCategory, setSelectedCategory] = useState('Semua');
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((it) => {
+      if (it.status) set.add(it.status);
+      if (it.category) set.add(it.category);
+    });
+    return ['Semua', ...Array.from(set)];
+  }, [items]);
 
   const filteredItems = useMemo(() => {
-    if (selectedMonth === 'Semua') return items;
-    const targetIdx = MONTHS.indexOf(selectedMonth);
     return items.filter((item) => {
       const d = item.date || '';
-      if (!d) return false;
-      const lower = d.toLowerCase();
-      const monthLower = selectedMonth.toLowerCase().slice(0, 3);
-      return lower.includes(monthLower) || lower.includes(`/${targetIdx}/`) || lower.includes(`-${targetIdx}-`);
+      // Month filter
+      if (selectedMonth !== 'Semua') {
+        const targetIdx = MONTHS.indexOf(selectedMonth);
+        const lower = d.toLowerCase();
+        const monthShort = selectedMonth.toLowerCase().slice(0, 3);
+        const matchMonth =
+          lower.includes(monthShort) ||
+          lower.includes(`/${String(targetIdx).padStart(2, '0')}/`) ||
+          lower.includes(`-${String(targetIdx).padStart(2, '0')}-`) ||
+          lower.includes(`/${targetIdx}/`);
+        if (!matchMonth) return false;
+      }
+      // Year filter
+      if (selectedYear !== 'Semua') {
+        if (!d.includes(selectedYear)) return false;
+      }
+      // Category filter
+      if (selectedCategory !== 'Semua') {
+        const st = (item.status || '').toLowerCase();
+        const cat = (item.category || '').toLowerCase();
+        const filterVal = selectedCategory.toLowerCase();
+        if (st !== filterVal && cat !== filterVal) return false;
+      }
+      return true;
     });
-  }, [items, selectedMonth]);
+  }, [items, selectedMonth, selectedYear, selectedCategory]);
 
   const handleExecutePrint = async () => {
     const htmlRows = filteredItems
@@ -74,9 +106,9 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
       .join('\n');
 
     await printReport(
-      `Laporan Bulanan ${moduleName} - ${selectedMonth}`,
-      `<h3>Periode: ${selectedMonth}</h3><div>${htmlRows || '<p>Tidak ada data pada periode ini.</p>'}</div>`,
-      `Periode: ${selectedMonth}\n\n${textSummary}`,
+      `Laporan ${moduleName} - ${selectedMonth} ${selectedYear}`,
+      `<h3>Filter: Bulan ${selectedMonth}, Tahun ${selectedYear}, Kategori: ${selectedCategory}</h3><div>${htmlRows || '<p>Tidak ada data pada filter ini.</p>'}</div>`,
+      `Filter: Bulan ${selectedMonth}, Tahun ${selectedYear}\n\n${textSummary}`,
     );
   };
 
@@ -90,7 +122,7 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
             <View style={styles.headerTitleWrap}>
               <Printer size={20} color={COLORS.primary} strokeWidth={2.2} />
               <Text style={styles.title} numberOfLines={1}>
-                Cetak Laporan Bulanan
+                Cetak Laporan Berdasarkan Filter
               </Text>
             </View>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose} hitSlop={8}>
@@ -99,22 +131,60 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
           </View>
 
           <View style={styles.filterBar}>
-            <Text style={styles.filterLabel}>Pilih Bulan:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.monthScroll}>
+            <Text style={styles.filterLabel}>Bulan:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
               {MONTHS.map((m) => {
                 const active = m === selectedMonth;
                 return (
                   <TouchableOpacity
                     key={m}
-                    style={[styles.monthChip, active && styles.monthChipActive]}
+                    style={[styles.chip, active && styles.chipActive]}
                     onPress={() => setSelectedMonth(m)}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.monthChipText, active && styles.monthChipTextActive]}>{m}</Text>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{m}</Text>
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
+
+            <Text style={styles.filterLabel}>Tahun:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
+              {YEARS.map((y) => {
+                const active = y === selectedYear;
+                return (
+                  <TouchableOpacity
+                    key={y}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setSelectedYear(y)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{y}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {categories.length > 1 ? (
+              <>
+                <Text style={styles.filterLabel}>Kategori / Status:</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
+                  {categories.map((c) => {
+                    const active = c === selectedCategory;
+                    return (
+                      <TouchableOpacity
+                        key={c}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => setSelectedCategory(c)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>{c}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </>
+            ) : null}
           </View>
 
           <ScrollView style={styles.previewScroll} contentContainerStyle={styles.previewContent}>
@@ -122,22 +192,22 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
               <View style={styles.paperHeader}>
                 <View style={styles.paperBadge}>
                   <FileText size={14} color={COLORS.primary} strokeWidth={2.2} />
-                  <Text style={styles.paperBadgeText}>PREVIEW DOKUMEN</Text>
+                  <Text style={styles.paperBadgeText}>PRATINJAU CETAK</Text>
                 </View>
                 <Text style={styles.paperDate}>
-                  <Calendar size={12} color={COLORS.textMuted} /> {selectedMonth} 2026
+                  <Calendar size={12} color={COLORS.textMuted} /> {selectedMonth} {selectedYear}
                 </Text>
               </View>
 
-              <Text style={styles.docTitle}>Laporan Operasional {moduleName}</Text>
+              <Text style={styles.docTitle}>Laporan {moduleName}</Text>
               <Text style={styles.docMeta}>
-                Total Data Terdaftar: {filteredItems.length} record · sisops-bsi.site
+                Filter: {selectedMonth} {selectedYear} · {filteredItems.length} data ditemukan · sisops-bsi.site
               </Text>
 
               <View style={styles.docDivider} />
 
               {filteredItems.length === 0 ? (
-                <Text style={styles.emptyText}>Tidak ada catatan data pada periode bulan ini.</Text>
+                <Text style={styles.emptyText}>Tidak ada data pada filter yang dipilih.</Text>
               ) : (
                 filteredItems.map((item, idx) => (
                   <View key={idx} style={styles.docRow}>
@@ -162,7 +232,7 @@ export function PrintPreviewModal({ visible, onClose, moduleName, items }: Print
             </TouchableOpacity>
             <TouchableOpacity style={styles.printBtn} onPress={handleExecutePrint} activeOpacity={0.85}>
               <Printer size={18} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.printBtnText}>Cetak Laporan</Text>
+              <Text style={styles.printBtnText}>Cetak Sesuai Filter</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -184,7 +254,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 24 : 16,
-    maxHeight: '90%',
+    maxHeight: '92%',
     elevation: 12,
   },
   handleBar: {
@@ -204,7 +274,7 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   headerTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  title: { fontSize: 18, fontWeight: '800', color: COLORS.text },
+  title: { fontSize: 17, fontWeight: '800', color: COLORS.text },
   closeBtn: {
     width: 34,
     height: 34,
@@ -221,22 +291,22 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
-    gap: 6,
+    gap: 4,
   },
-  filterLabel: { fontSize: 12, fontWeight: '700', color: COLORS.textMuted },
-  monthScroll: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
-  monthChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  filterLabel: { fontSize: 11.5, fontWeight: '700', color: COLORS.textMuted, marginTop: 4 },
+  chipScroll: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+  chip: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: COLORS.surfaceMuted,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  monthChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  monthChipText: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
-  monthChipTextActive: { color: '#FFFFFF' },
-  previewScroll: { maxHeight: 380 },
+  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  chipText: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
+  chipTextActive: { color: '#FFFFFF' },
+  previewScroll: { maxHeight: 340 },
   previewContent: { padding: 16 },
   paperCard: {
     backgroundColor: '#FFFFFF',
@@ -267,24 +337,24 @@ const styles = StyleSheet.create({
   },
   paperBadgeText: { fontSize: 10, fontWeight: '800', color: COLORS.primary },
   paperDate: { fontSize: 11, color: COLORS.textMuted, fontWeight: '600' },
-  docTitle: { fontSize: 18, fontWeight: '800', color: COLORS.text },
-  docMeta: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  docDivider: { height: 2, backgroundColor: COLORS.primary, marginVertical: 14, borderRadius: 1 },
+  docTitle: { fontSize: 17, fontWeight: '800', color: COLORS.text },
+  docMeta: { fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
+  docDivider: { height: 2, backgroundColor: COLORS.primary, marginVertical: 12, borderRadius: 1 },
   emptyText: { textAlign: 'center', color: COLORS.textMuted, paddingVertical: 20, fontSize: 13 },
   docRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     gap: 8,
   },
-  docRowNum: { fontSize: 12.5, fontWeight: '800', color: COLORS.textMuted },
+  docRowNum: { fontSize: 12, fontWeight: '800', color: COLORS.textMuted },
   docRowBody: { flex: 1 },
-  docRowTitle: { fontSize: 13, fontWeight: '700', color: COLORS.text },
-  docRowSub: { fontSize: 11.5, color: COLORS.textMuted, marginTop: 2 },
+  docRowTitle: { fontSize: 12.5, fontWeight: '700', color: COLORS.text },
+  docRowSub: { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
   docRowSide: { alignItems: 'flex-end' },
-  docRowAmount: { fontSize: 12.5, fontWeight: '800', color: COLORS.primary },
+  docRowAmount: { fontSize: 12, fontWeight: '800', color: COLORS.primary },
   docRowStatus: { fontSize: 10, fontWeight: '700', color: COLORS.textSecondary, marginTop: 2 },
   footer: {
     flexDirection: 'row',

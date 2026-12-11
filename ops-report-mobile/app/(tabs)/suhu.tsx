@@ -2,6 +2,7 @@ import {
   Alert,
   FlatList,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -17,6 +18,8 @@ import { useAppStore } from '../../store/state';
 import type { ServerReading } from '../../services/api';
 
 const ROOMS = ['R. Server Lantai 5', 'R. 610 Kaca'];
+const MONTHS = ['Semua', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const YEARS = ['Semua', '2026', '2025', '2024'];
 const ROOM_FILTERS = ['Semua', 'R. Server Lantai 5', 'R. 610 Kaca'];
 const PAGE_SIZE = 40;
 
@@ -26,6 +29,8 @@ export default function SuhuScreen() {
   const deleteAllServerReadings = useAppStore((state) => state.deleteAllServerReadings);
 
   const [roomFilter, setRoomFilter] = useState('Semua');
+  const [selectedMonth, setSelectedMonth] = useState('Semua');
+  const [selectedYear, setSelectedYear] = useState('2026');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [modalVisible, setModalVisible] = useState(false);
   const [printModalVisible, setPrintModalVisible] = useState(false);
@@ -49,13 +54,33 @@ export default function SuhuScreen() {
 
   const historyRows = useMemo(() => {
     const filled = rows.filter((row) => row.hasReading || row.isHoliday);
-    if (roomFilter === 'Semua') return filled;
-    const filterClean = roomFilter.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
     return filled.filter((row) => {
-      const rClean = row.room.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
-      return rClean.includes(filterClean) || filterClean.includes(rClean);
+      // Room filter
+      if (roomFilter !== 'Semua') {
+        const filterClean = roomFilter.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
+        const rClean = row.room.toLowerCase().replace('r. server ', '').replace('r. ', '').trim();
+        if (!rClean.includes(filterClean) && !filterClean.includes(rClean)) return false;
+      }
+      // Month filter
+      if (selectedMonth !== 'Semua') {
+        const targetIdx = MONTHS.indexOf(selectedMonth);
+        const d = row.date || '';
+        const lower = d.toLowerCase();
+        const monthShort = selectedMonth.toLowerCase().slice(0, 3);
+        const matchMonth =
+          lower.includes(monthShort) ||
+          lower.includes(`/${String(targetIdx).padStart(2, '0')}/`) ||
+          lower.includes(`-${String(targetIdx).padStart(2, '0')}-`) ||
+          lower.includes(`/${targetIdx}/`);
+        if (!matchMonth) return false;
+      }
+      // Year filter
+      if (selectedYear !== 'Semua') {
+        if (!(row.date || '').includes(selectedYear)) return false;
+      }
+      return true;
     });
-  }, [rows, roomFilter]);
+  }, [rows, roomFilter, selectedMonth, selectedYear]);
 
   const pagedRows = useMemo(
     () => historyRows.slice(0, visibleCount),
@@ -177,7 +202,7 @@ export default function SuhuScreen() {
               key={room}
               style={styles.roomCardTouch}
               onPress={() => handleOpenRoomInput(room)}
-              activeOpacity={0.82}
+              activeOpacity={0.7}
             >
               <Card style={styles.roomCard} padding={14}>
                 <View style={styles.roomTopRow}>
@@ -214,18 +239,66 @@ export default function SuhuScreen() {
         })}
       </View>
 
-      <View style={styles.filterSection}>
+      {/* Website style filter bar: Bulan, Tahun, Ruangan */}
+      <Card style={styles.filterCard} padding={14}>
+        <Text style={styles.filterCardTitle}>Filter Data Suhu</Text>
+        <View style={styles.filterRow}>
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterLabel}>Bulan</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
+              {MONTHS.map((m) => {
+                const active = m === selectedMonth;
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setSelectedMonth(m)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{m}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterLabel}>Tahun</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
+              {YEARS.map((y) => {
+                const active = y === selectedYear;
+                return (
+                  <TouchableOpacity
+                    key={y}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setSelectedYear(y)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{y}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <View style={styles.filterGroup}>
+            <Text style={styles.filterLabel}>Ruangan</Text>
+            <FilterChips
+              options={ROOM_FILTERS}
+              selected={roomFilter}
+              onSelect={(val) => {
+                setRoomFilter(val);
+                setVisibleCount(PAGE_SIZE);
+              }}
+            />
+          </View>
+        </View>
+      </Card>
+
+      <View style={styles.sectionHeaderWrap}>
         <SectionHeader
           title="Riwayat Pembacaan"
           subtitle={`${historyRows.length} data`}
-        />
-        <FilterChips
-          options={ROOM_FILTERS}
-          selected={roomFilter}
-          onSelect={(val) => {
-            setRoomFilter(val);
-            setVisibleCount(PAGE_SIZE);
-          }}
         />
       </View>
     </View>
@@ -415,7 +488,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   addBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
-  heroGrid: { flexDirection: 'row', gap: 10, marginBottom: 18 },
+  heroGrid: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   roomCardTouch: { flex: 1, minWidth: 0 },
   roomCard: { flex: 1, minWidth: 0 },
   roomTopRow: {
@@ -444,7 +517,31 @@ const styles = StyleSheet.create({
   humidityRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 },
   humidityText: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '600', flex: 1 },
   readingMeta: { fontSize: 10.5, color: COLORS.textMuted, marginTop: 4 },
-  filterSection: { gap: 8, marginBottom: 4 },
+  filterCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    marginBottom: 14,
+  },
+  filterCardTitle: { fontSize: 13, fontWeight: '800', color: COLORS.text, marginBottom: 8 },
+  filterRow: { gap: 10 },
+  filterGroup: { gap: 4 },
+  filterLabel: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted },
+  chipScroll: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  chipText: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
+  chipTextActive: { color: '#FFFFFF' },
+  sectionHeaderWrap: { marginTop: 4 },
   footerWrap: { marginTop: 6, gap: 12 },
   loadMoreBtn: {
     alignItems: 'center',
@@ -482,8 +579,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerBg,
     borderWidth: 1,
     borderColor: COLORS.dangerBorder,
-    padding: 12,
     borderRadius: 12,
+    padding: 12,
     marginTop: 10,
   },
   errorText: { fontSize: 12.5, color: COLORS.danger, fontWeight: '600' },
