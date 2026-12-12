@@ -1,40 +1,60 @@
-import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import React from 'react';
+import {
+  Animated,
+  Dimensions,
+  Easing,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Bell,
-  BookOpen,
-  Calendar,
   CalendarCheck,
+  ClipboardList,
   Clock3,
   CreditCard,
   FileText,
-  User,
-  Users,
-  Volume2,
+  Settings,
+  Thermometer,
   Wallet,
   Wifi,
 } from 'lucide-react-native';
 import { COLORS } from '../../constants/colors';
 
 const { width } = Dimensions.get('window');
-const CIRCLE_SIZE = Math.min(width * 0.85, 340);
-const RADIUS = CIRCLE_SIZE * 0.38;
+const CIRCLE_SIZE = Math.min(width * 0.88, 350);
+const TARGET_RADIUS = CIRCLE_SIZE * 0.38;
 
 export default function RadialMenuScreen() {
   const router = useRouter();
 
-  // Radial items around the center Clock-In button (Gambar 2 layout)
-  const radialItems = [
-    { id: 'request', label: 'Request', icon: <FileText size={20} color="#E11D48" />, angle: -90, route: '/pengajuan' },
-    { id: 'schedule', label: 'Schedule', icon: <Calendar size={20} color="#7C3AED" />, angle: -45, route: '/(tabs)/laporan' },
-    { id: 'status', label: 'My Status', icon: <BookOpen size={20} color="#65A30D" />, angle: 0, route: '/(tabs)/suhu' },
-    { id: 'announce', label: 'Announce', icon: <Volume2 size={20} color="#D97706" />, angle: 45, route: '/internet' },
-    { id: 'notifications', label: 'Notifications', icon: <Bell size={20} color="#059669" />, angle: 90, route: '/catatan-keuangan' },
-    { id: 'contact', label: 'Contact', icon: <Users size={20} color="#2563EB" />, angle: 135, route: '/reimbursement' },
-    { id: 'attendance', label: 'Attendance', icon: <CalendarCheck size={20} color="#DB2777" />, angle: 180, route: '/(tabs)/absensi' },
-    { id: 'profile', label: 'Profile', icon: <User size={20} color="#2563EB" />, angle: -135, route: '/(tabs)/pengaturan' },
+  // Buka-tutup toggle animation state (Default: Expanded / Buka)
+  const [isOpen, setIsOpen] = useState(true);
+  const animValue = useRef(new Animated.Value(1)).current;
+
+  const toggleMenu = () => {
+    const toValue = isOpen ? 0 : 1;
+    setIsOpen(!isOpen);
+    Animated.spring(animValue, {
+      toValue,
+      friction: 6,
+      tension: 40,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  // 8 Modul Operasional Presisi sisops-bsi.site dengan Nama Sederhana
+  const menuItems = [
+    { id: 'absensi', label: 'Absensi', icon: <CalendarCheck size={20} color="#E11D48" />, angle: -90, route: '/(tabs)/absensi' },
+    { id: 'laporan', label: 'Laporan', icon: <ClipboardList size={20} color="#7C3AED" />, angle: -45, route: '/(tabs)/laporan' },
+    { id: 'suhu', label: 'Suhu Server', icon: <Thermometer size={20} color="#0284C7" />, angle: 0, route: '/(tabs)/suhu' },
+    { id: 'reimburse', label: 'Reimburse', icon: <CreditCard size={20} color="#8B5CF6" />, angle: 45, route: '/reimbursement' },
+    { id: 'pengajuan', label: 'Pengajuan', icon: <FileText size={20} color="#D97706" />, angle: 90, route: '/pengajuan' },
+    { id: 'keuangan', label: 'Keuangan', icon: <Wallet size={20} color="#059669" />, angle: 135, route: '/catatan-keuangan' },
+    { id: 'internet', label: 'Cek Internet', icon: <Wifi size={20} color="#DB2777" />, angle: 180, route: '/internet' },
+    { id: 'pengaturan', label: 'Pengaturan', icon: <Settings size={20} color="#475569" />, angle: -135, route: '/(tabs)/pengaturan' },
   ];
 
   return (
@@ -44,41 +64,81 @@ export default function RadialMenuScreen() {
 
         <View style={styles.radialWrapper}>
           <View style={styles.radialCircle}>
-            {/* Center Clock-In Button */}
+            {/* Center Presensi / Clock-In Button (Animasi Buka-Tutup) */}
             <TouchableOpacity
               style={styles.centerBtn}
-              onPress={() => router.push('/(tabs)/absensi')}
+              onPress={toggleMenu}
               activeOpacity={0.85}
+              accessibilityLabel="Buka atau Tutup Menu Terpusat"
             >
-              <View style={styles.centerInner}>
+              <Animated.View
+                style={[
+                  styles.centerInner,
+                  {
+                    transform: [
+                      {
+                        rotate: animValue.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ['0deg', '360deg'],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
                 <Clock3 size={28} color="#FFFFFF" strokeWidth={2.4} />
-                <Text style={styles.centerText}>Clock-In</Text>
-              </View>
+                <Text style={styles.centerText}>{isOpen ? 'Clock-In' : 'Buka'}</Text>
+              </Animated.View>
             </TouchableOpacity>
 
-            {/* Radial Items */}
-            {radialItems.map((item) => {
+            {/* Radial Submenu Items dengan Animasi Mekar / Collapse */}
+            {menuItems.map((item) => {
               const rad = (item.angle * Math.PI) / 180;
-              const x = RADIUS * Math.cos(rad);
-              const y = RADIUS * Math.sin(rad);
+              const targetX = TARGET_RADIUS * Math.cos(rad);
+              const targetY = TARGET_RADIUS * Math.sin(rad);
+
+              const translateX = animValue.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, targetX],
+              });
+
+              const translateY = animValue.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, targetY],
+              });
+
+              const scale = animValue.interpolate({
+                inputRange: [0, 0.2, 1],
+                outputRange: [0, 0.3, 1],
+              });
+
+              const opacity = animValue.interpolate({
+                inputRange: [0, 0.4, 1],
+                outputRange: [0, 0.5, 1],
+              });
 
               return (
-                <TouchableOpacity
+                <Animated.View
                   key={item.id}
                   style={[
                     styles.radialItem,
                     {
-                      transform: [{ translateX: x }, { translateY: y }],
+                      opacity,
+                      transform: [{ translateX }, { translateY }, { scale }],
                     },
                   ]}
-                  onPress={() => router.push(item.route as any)}
-                  activeOpacity={0.8}
                 >
-                  <View style={styles.itemIconBox}>{item.icon}</View>
-                  <Text style={styles.itemLabel} numberOfLines={1}>
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.touchableItem}
+                    onPress={() => router.push(item.route as any)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.itemIconBox}>{item.icon}</View>
+                    <Text style={styles.itemLabel} numberOfLines={1}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                </Animated.View>
               );
             })}
           </View>
@@ -132,7 +192,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 10,
-    zIndex: 10,
+    zIndex: 20,
   },
   centerInner: { alignItems: 'center', justifyContent: 'center' },
   centerText: {
@@ -146,7 +206,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     width: 76,
+    zIndex: 10,
   },
+  touchableItem: { alignItems: 'center', justifyContent: 'center', width: 76 },
   itemIconBox: {
     width: 48,
     height: 48,
