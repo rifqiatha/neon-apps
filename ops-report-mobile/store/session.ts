@@ -25,11 +25,18 @@ export const useSession = create<SessionState>((set) => ({
   check: async () => {
     set({ checking: true });
     try {
-      const ok = await auth.isAuthenticated();
-      const user = ok ? await auth.getUser() : null;
-      set({ authenticated: ok, user, checking: false });
+      const checkPromise = (async () => {
+        const ok = await auth.isAuthenticated();
+        const user = ok ? await auth.getUser() : null;
+        set({ authenticated: ok, user, checking: false });
+      })();
+      const timeoutPromise = new Promise<void>((resolve) => setTimeout(resolve, 1200));
+
+      await Promise.race([checkPromise, timeoutPromise]);
     } catch {
       set({ authenticated: false, user: null, checking: false });
+    } finally {
+      set((s) => (s.checking ? { checking: false } : s));
     }
   },
   login: async (password: string) => {

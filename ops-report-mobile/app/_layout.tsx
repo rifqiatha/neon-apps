@@ -89,9 +89,9 @@ export default function RootLayout() {
     ({ url }: { url: string }) => {
       const parsed = Linking.parse(url);
       const path = parsed.path?.replace(/^\/+/, '') ?? '';
-      const destination = path ? `/${path}` : '/(tabs)';
+      const destination = path ? `/${path}` : '/(tabs)/menu';
 
-      if (authenticated) router.push(destination);
+      if (authenticated) router.push(destination as any);
       else setPendingUrl(destination);
     },
     [authenticated, router, setPendingUrl],
@@ -110,7 +110,7 @@ export default function RootLayout() {
       if (!authenticated) {
         router.replace('/login');
       } else if (pendingUrl) {
-        router.replace(pendingUrl);
+        router.replace(pendingUrl as any);
         setPendingUrl(null);
       }
     }
@@ -124,8 +124,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <RNStatusBar barStyle="dark-content" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+        <Stack.Screen name="index" />
         <Stack.Screen name="login" />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="catatan-keuangan" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="reimbursement" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="pengajuan" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="internet" options={{ animation: 'slide_from_right' }} />
