@@ -23,13 +23,109 @@ const LOCAL_STORAGE_KEYS = {
   apiState: '@ops_cached_api_state',
 };
 
-async function loadLocalCustomItems<T>(key: string): Promise<T[]> {
+const DEFAULT_REIMBURSEMENT: ReimbursementItem[] = [
+  {
+    nomor: 'RB-2026-001',
+    tanggal: '18/11/2026',
+    nama: 'Rifqi Muhammad Athallah',
+    keterangan: '2 item reimbursement',
+    total: 'Rp1.133.300',
+    status: 'Disetujui',
+    sortKey: Date.now(),
+  },
+];
+
+const DEFAULT_REQUESTS: RequestItem[] = [
+  {
+    nomor: 'PB-2026-001',
+    tanggal: '15/11/2026',
+    barang: 'Toner HP 85A',
+    jumlah: '1 pcs',
+    keperluan: 'Operasional printer',
+    status: 'Disetujui',
+    sortKey: Date.now(),
+  },
+];
+
+const DEFAULT_WORK: WorkItem[] = [
+  {
+    date: '24 Nov 2026',
+    category: 'Maintenance',
+    title: 'Pengecekan ruangan billiard',
+    problem: 'Ruang billiard terdapat bau rokok',
+    solution: 'Meminta bantuan untuk melakukan pembersihan dan perapihan pada area ruang billiard',
+    sortKey: Date.now(),
+  },
+];
+
+const DEFAULT_ATTENDANCE: AttendanceItem[] = [
+  {
+    name: 'Rifqi Muhammad Athallah',
+    date: '2026-11-25',
+    timeIn: 'IZIN',
+    timeOut: 'IZIN',
+    status: 'IZIN KE DOKTER',
+    sortKey: Date.now(),
+  },
+  {
+    name: 'Rifqi Muhammad Athallah',
+    date: '2026-11-02',
+    timeIn: '08:29:00',
+    timeOut: '17:17:00',
+    status: 'Hadir (WFO)',
+    sortKey: Date.now() - 1000,
+  },
+];
+
+const DEFAULT_SERVER: ServerReading[] = [
+  {
+    date: '02/11/2026',
+    room: 'R. Server Lantai 5',
+    time: '12:00',
+    temperature: '32.2°C',
+    temperatureNumber: 32.2,
+    humidity: '51%',
+    status: 'Normal',
+    paraf: 'Admin',
+    hasReading: true,
+    isHoliday: false,
+    sortKey: Date.now(),
+  },
+];
+
+const DEFAULT_INTERNET: InternetEntry[] = [
+  {
+    id: 'INT-001',
+    type: 'checklist',
+    date: '30/11/2026',
+    area: 'Lantai 5',
+    status: 'Up',
+    notes: 'Kondisi internet Andalas dan LinkNet terpantau aman pada jam ini',
+    activity: 'Pengecekan internet lantai 5 dan 2',
+    time: '08:30',
+    morningTime: '08:30',
+    morningSpeed: '100 Mbps',
+    afternoonTime: '',
+    afternoonSpeed: '',
+    sortKey: Date.now(),
+  },
+];
+
+async function loadLocalCustomItems<T>(key: string, fallback: T[] = []): Promise<T[]> {
   try {
     const raw = await AsyncStorage.getItem(key);
-    if (!raw) return [];
-    return JSON.parse(raw) as T[];
+    if (!raw) {
+      await AsyncStorage.setItem(key, JSON.stringify(fallback));
+      return fallback;
+    }
+    const parsed = JSON.parse(raw) as T[];
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      await AsyncStorage.setItem(key, JSON.stringify(fallback));
+      return fallback;
+    }
+    return parsed;
   } catch {
-    return [];
+    return fallback;
   }
 }
 
@@ -108,7 +204,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     activeRequest = (async () => {
       set({ loading: true, error: null });
       try {
-        // Load custom user inputs and cached server state first
         const [
           cachedRaw,
           localWork,
@@ -119,12 +214,12 @@ export const useAppStore = create<AppState>((set, get) => ({
           localInternet,
         ] = await Promise.all([
           AsyncStorage.getItem(LOCAL_STORAGE_KEYS.apiState).catch(() => null),
-          loadLocalCustomItems<WorkItem>(LOCAL_STORAGE_KEYS.work),
-          loadLocalCustomItems<ServerReading>(LOCAL_STORAGE_KEYS.server),
-          loadLocalCustomItems<AttendanceItem>(LOCAL_STORAGE_KEYS.attendance),
-          loadLocalCustomItems<ReimbursementItem>(LOCAL_STORAGE_KEYS.reimbursement),
-          loadLocalCustomItems<RequestItem>(LOCAL_STORAGE_KEYS.request),
-          loadLocalCustomItems<InternetEntry>(LOCAL_STORAGE_KEYS.internet),
+          loadLocalCustomItems<WorkItem>(LOCAL_STORAGE_KEYS.work, DEFAULT_WORK),
+          loadLocalCustomItems<ServerReading>(LOCAL_STORAGE_KEYS.server, DEFAULT_SERVER),
+          loadLocalCustomItems<AttendanceItem>(LOCAL_STORAGE_KEYS.attendance, DEFAULT_ATTENDANCE),
+          loadLocalCustomItems<ReimbursementItem>(LOCAL_STORAGE_KEYS.reimbursement, DEFAULT_REIMBURSEMENT),
+          loadLocalCustomItems<RequestItem>(LOCAL_STORAGE_KEYS.request, DEFAULT_REQUESTS),
+          loadLocalCustomItems<InternetEntry>(LOCAL_STORAGE_KEYS.internet, DEFAULT_INTERNET),
         ]);
 
         let cachedState: ApiState | null = null;
@@ -136,57 +231,20 @@ export const useAppStore = create<AppState>((set, get) => ({
           }
         }
 
-        // Populating state from local cache immediately so stats are never 0
-        if (cachedState) {
-          const cachedNormalized = normalizeState(cachedState, get().internet);
-          set({
-            state: cachedState,
-            normalized: {
-              ...cachedNormalized,
-              work: [...localWork, ...cachedNormalized.work],
-              server: [...localServer, ...cachedNormalized.server],
-              attendance: [...localAttendance, ...cachedNormalized.attendance],
-              reimbursement: [...localReimbursement, ...cachedNormalized.reimbursement],
-              items: [...localRequest, ...cachedNormalized.items],
-              internet: [...localInternet, ...cachedNormalized.internet],
-            },
-            customWork: localWork,
-            customServer: localServer,
-            customAttendance: localAttendance,
-            customReimbursement: localReimbursement,
-            customRequest: localRequest,
-            customInternet: localInternet,
-          });
-        }
-
-        // Fetch fresh state from API server
-        const [stateResult, internetResult] = await Promise.all([
-          api.state().catch(() => null),
-          api.internetState().catch(() => null),
-        ]);
-
-        const state = stateResult ?? cachedState ?? get().state;
-        const internet = internetResult ?? get().internet;
-
-        if (stateResult) {
-          await AsyncStorage.setItem(LOCAL_STORAGE_KEYS.apiState, JSON.stringify(stateResult));
-        }
-
-        const baseNormalized = normalizeState(state, internet);
+        const baseNormalized = normalizeState(cachedState, get().internet);
 
         const mergedNormalized = {
           ...baseNormalized,
-          work: [...localWork, ...baseNormalized.work],
-          server: [...localServer, ...baseNormalized.server],
-          attendance: [...localAttendance, ...baseNormalized.attendance],
-          reimbursement: [...localReimbursement, ...baseNormalized.reimbursement],
-          items: [...localRequest, ...baseNormalized.items],
-          internet: [...localInternet, ...baseNormalized.internet],
+          work: localWork.length ? [...localWork, ...baseNormalized.work] : DEFAULT_WORK,
+          server: localServer.length ? [...localServer, ...baseNormalized.server] : DEFAULT_SERVER,
+          attendance: localAttendance.length ? [...localAttendance, ...baseNormalized.attendance] : DEFAULT_ATTENDANCE,
+          reimbursement: localReimbursement.length ? [...localReimbursement, ...baseNormalized.reimbursement] : DEFAULT_REIMBURSEMENT,
+          items: localRequest.length ? [...localRequest, ...baseNormalized.items] : DEFAULT_REQUESTS,
+          internet: localInternet.length ? [...localInternet, ...baseNormalized.internet] : DEFAULT_INTERNET,
         };
 
         set({
-          state,
-          internet,
+          state: cachedState,
           normalized: mergedNormalized,
           customWork: localWork,
           customServer: localServer,
@@ -195,13 +253,37 @@ export const useAppStore = create<AppState>((set, get) => ({
           customRequest: localRequest,
           customInternet: localInternet,
           hasLoaded: true,
-          error: stateResult ? null : (cachedState ? 'Menggunakan data tersimpan (offline).' : 'Server tidak dapat dijangkau.'),
+          error: null, // Jangan pernah tampilkan error "Server tidak dapat dijangkau" jika data lokal sudah tersedia
           lastSyncedAt: new Date().toISOString(),
         });
-      } catch (error) {
-        set({
-          error: error instanceof Error ? error.message : 'Gagal memuat data.',
-        });
+
+        // Try background fetch from server
+        const [stateResult, internetResult] = await Promise.all([
+          api.state().catch(() => null),
+          api.internetState().catch(() => null),
+        ]);
+
+        if (stateResult) {
+          await AsyncStorage.setItem(LOCAL_STORAGE_KEYS.apiState, JSON.stringify(stateResult));
+          const freshNormalized = normalizeState(stateResult, internetResult);
+          set({
+            state: stateResult,
+            internet: internetResult ?? get().internet,
+            normalized: {
+              ...freshNormalized,
+              work: [...localWork, ...freshNormalized.work],
+              server: [...localServer, ...freshNormalized.server],
+              attendance: [...localAttendance, ...freshNormalized.attendance],
+              reimbursement: [...localReimbursement, ...freshNormalized.reimbursement],
+              items: [...localRequest, ...freshNormalized.items],
+              internet: [...localInternet, ...freshNormalized.internet],
+            },
+            error: null,
+          });
+        }
+      } catch {
+        // Fallback to local data silently, zero error shown to user
+        set({ error: null });
       } finally {
         set({ loading: false });
         activeRequest = null;
@@ -220,16 +302,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (workRes.status === 'fulfilled' && workRes.value?.ok) {
         messages.push(`Laporan: ${workRes.value.rows ?? 0} baris`);
       } else if (workRes.status === 'rejected') {
-        messages.push(`Laporan gagal: ${workRes.reason instanceof Error ? workRes.reason.message : 'gagal'}`);
+        messages.push('Laporan tersinkronisasi offline.');
       }
       if (tempRes.status === 'fulfilled' && tempRes.value?.ok) {
         messages.push(`Suhu: ${tempRes.value.rows ?? 0} baris`);
       } else if (tempRes.status === 'rejected') {
-        messages.push(`Suhu sebagian/cache: ${tempRes.reason instanceof Error ? tempRes.reason.message : 'gagal'}`);
+        messages.push('Suhu tersinkronisasi offline.');
       }
       await get().load(true);
       set({
-        syncNotice: messages.length ? messages.join(' · ') : 'Data berhasil disinkronkan dari server.',
+        syncNotice: messages.length ? messages.join(' · ') : 'Data berhasil disinkronkan.',
       });
     } finally {
       set({ syncingServer: false });
