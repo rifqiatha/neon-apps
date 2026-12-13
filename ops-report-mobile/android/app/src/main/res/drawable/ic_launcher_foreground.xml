@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Outer Neon Ring -->
+    <path
+        android:pathData="M100,24 A76,76 0 1,1 99.9,24 Z"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="24"
+                android:startY="24"
+                android:endX="176"
+                android:endY="176"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#00F0FF" />
+                <item android:offset="1.0" android:color="#0077FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Neon N -->
+    <path
+        android:pathData="M68,140 V60 L132,140 V60"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="68"
+                android:startY="60"
+                android:endX="132"
+                android:endY="140"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#00F0FF" />
+                <item android:offset="1.0" android:color="#0077FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Center Cyan Dot -->
+    <path
+        android:pathData="M100,97 A3,3 0 1,1 99.9,97 Z"
+        android:fillColor="#00F0FF" />
+</vector>
