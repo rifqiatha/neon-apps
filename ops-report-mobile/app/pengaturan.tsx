@@ -1,5 +1,5 @@
 import { Alert, Linking, ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -13,8 +13,10 @@ import {
   ShieldCheck,
   Wifi,
   ArrowLeft,
+  Bot,
 } from 'lucide-react-native';
 import { useAppState } from '../hooks/useAppState';
+import { AiAssistantModal } from '../components/AiAssistantModal';
 import { useSession } from '../store/session';
 import { Card, ListItem, SectionHeader } from '../components';
 import { COLORS } from '../constants/colors';
@@ -23,6 +25,7 @@ export default function PengaturanScreen() {
   const { normalized, loading, syncingServer, error, syncNotice, refresh, syncSheets } = useAppState();
   const { logout, user } = useSession();
   const router = useRouter();
+  const [aiVisible, setAiVisible] = useState(false);
 
   const onRefresh = useCallback(() => {
     void refresh();
@@ -89,6 +92,16 @@ export default function PengaturanScreen() {
               </View>
             }
             onPress={() => void syncSheets()}
+          />
+          <ListItem
+            title="AI Assistant (FreeLLMAPI)"
+            subtitle="Tanya AI & konfigurasi endpoint /v1"
+            leftIcon={
+              <View style={[styles.iconBox, { backgroundColor: '#E0F2FE' }]}>
+                <Bot size={18} color="#0284C7" strokeWidth={2.1} />
+              </View>
+            }
+            onPress={() => setAiVisible(true)}
           />
           <ListItem
             title="Buka Web OPS Report"
@@ -159,6 +172,11 @@ export default function PengaturanScreen() {
             : 'belum tersedia'}
         </Text>
       </ScrollView>
+      <AiAssistantModal
+        visible={aiVisible}
+        onClose={() => setAiVisible(false)}
+        moduleName="Pengaturan"
+      />
     </SafeAreaView>
   );
 }
