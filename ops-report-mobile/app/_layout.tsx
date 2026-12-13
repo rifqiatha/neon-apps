@@ -9,7 +9,8 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { LayoutGrid, ShieldCheck } from 'lucide-react-native';
+import { ShieldCheck } from 'lucide-react-native';
+import { NeonLogo } from '../components/NeonLogo';
 import { useSession } from '../store/session';
 import { COLORS } from '../constants/colors';
 
@@ -56,9 +57,7 @@ function AnimatedSplashScreen() {
       <View style={styles.splashScreen}>
         <Animated.View style={[styles.logoContainer, { transform: [{ scale: scaleAnim }] }]}>
           <View style={styles.logoGlow} />
-          <View style={styles.logoBox}>
-            <LayoutGrid size={38} color="#FFFFFF" strokeWidth={2.3} />
-          </View>
+          <NeonLogo size={92} animated />
         </Animated.View>
 
         <Text style={styles.appName}>OPS Report</Text>

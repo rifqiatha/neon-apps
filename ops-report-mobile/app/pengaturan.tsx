@@ -44,8 +44,8 @@ export default function PengaturanScreen() {
             <ArrowLeft size={18} color={COLORS.text} strokeWidth={2.2} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Menu & Pengaturan</Text>
-            <Text style={styles.subtitle}>Semua modul operasional dan sinkronisasi</Text>
+            <Text style={styles.title}>Pengaturan</Text>
+            <Text style={styles.subtitle}>Sinkronisasi data & informasi aplikasi</Text>
           </View>
         </View>
 
@@ -67,42 +67,6 @@ export default function PengaturanScreen() {
           </View>
         </Card>
 
-        <SectionHeader title="Modul Operasional" />
-        <View style={styles.group}>
-          <ListItem
-            title="Reimbursement"
-            subtitle="Tagihan dan status persetujuan"
-            badgeText={String(reimburseCount)}
-            leftIcon={
-              <View style={[styles.iconBox, { backgroundColor: COLORS.primarySoft }]}>
-                <CreditCard size={18} color={COLORS.primary} strokeWidth={2.1} />
-              </View>
-            }
-            onPress={() => router.push('/reimbursement')}
-          />
-          <ListItem
-            title="Pengajuan Barang"
-            subtitle="Permintaan kebutuhan operasional"
-            badgeText={String(requestCount)}
-            leftIcon={
-              <View style={[styles.iconBox, { backgroundColor: COLORS.warningBg }]}>
-                <Inbox size={18} color={COLORS.warning} strokeWidth={2.1} />
-              </View>
-            }
-            onPress={() => router.push('/pengajuan')}
-          />
-          <ListItem
-            title="Cek Internet"
-            subtitle="Checklist jaringan & speedtest"
-            badgeText={String(internetCount)}
-            leftIcon={
-              <View style={[styles.iconBox, { backgroundColor: COLORS.successBg }]}>
-                <Wifi size={18} color={COLORS.success} strokeWidth={2.1} />
-              </View>
-            }
-            onPress={() => router.push('/internet')}
-          />
-        </View>
 
         <SectionHeader title="Sinkronisasi & Aplikasi" />
         <View style={styles.group}>

@@ -33,6 +33,7 @@ import {
 import { Card, EmptyState, FilterChips, FormModal, ListItem, SearchBar, SectionHeader } from '../components';
 import { COLORS } from '../constants/colors';
 import { useAppState } from '../hooks/useAppState';
+import { useAppStore } from '../store/state';
 import { printAbsensiReport } from '../services/printer';
 import { PrintPreviewModal } from '../components/PrintPreviewModal';
 import { useRouter } from 'expo-router';
@@ -41,6 +42,7 @@ type AbsensiTab = 'dashboard' | 'checkin' | 'history';
 
 export default function AbsensiScreen() {
   const { normalized, loading, refresh } = useAppState();
+  const addAttendanceItem = useAppStore((state) => state.addAttendanceItem);
   const router = useRouter();
 
   const [activeSubTab, setActiveSubTab] = useState<AbsensiTab>('dashboard');
@@ -276,8 +278,19 @@ export default function AbsensiScreen() {
 
           <TouchableOpacity
             style={styles.clockInBigBtn}
-            onPress={() => {
-              Alert.alert('Presensi Berhasil', 'Waktu dan lokasi presensi Anda telah tercatat!', [
+            onPress={async () => {
+              const now = new Date();
+              const pad = (n: number) => String(n).padStart(2, '0');
+              const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+              const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+              await addAttendanceItem({
+                name: 'Rifqi Muhammad Athallah',
+                date: dateStr,
+                timeIn: timeStr,
+                timeOut: '—',
+                status: 'Hadir',
+              });
+              Alert.alert('Presensi Berhasil', `Waktu (${timeStr}) dan lokasi presensi Anda telah tercatat!`, [
                 { text: 'OK', onPress: () => setActiveSubTab('history') },
               ]);
             }}
