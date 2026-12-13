@@ -370,15 +370,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     const updated = [fullItem, ...get().customAttendance];
     set({ customAttendance: updated });
     await saveLocalCustomItems(LOCAL_STORAGE_KEYS.attendance, updated);
-
     const currentNormalized = get().normalized;
     if (currentNormalized) {
-      set({
-        normalized: {
-          ...currentNormalized,
-          attendance: [fullItem, ...currentNormalized.attendance],
-        },
-      });
+      const nextNormalized = {
+        ...currentNormalized,
+        attendance: [fullItem, ...currentNormalized.attendance],
+      };
+      set({ normalized: nextNormalized });
+      void api.saveState({ attendance: nextNormalized.attendance }).catch(() => {});
     }
   },
 

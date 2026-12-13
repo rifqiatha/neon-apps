@@ -203,7 +203,13 @@ export default function CatatanKeuanganScreen() {
           },
           { key: 'description', label: 'Keterangan', placeholder: 'Contoh: Pembelian alat tulis kantor', multiline: true, required: true },
           { key: 'place', label: 'Tempat / Penerima', placeholder: 'Contoh: Toko Buku Gramedia' },
-          { key: 'amount', label: 'Nominal (Rp)', placeholder: 'Contoh: 150000', keyboardType: 'numeric', required: true },
+          {
+            key: 'receiptOcr',
+            label: 'Scan / Tempel Struk (OCR Otomatis)',
+            placeholder: 'Tempel teks struk untuk deteksi otomatis nominal, toko & kategori…',
+            multiline: true,
+          },
+          { key: 'amount', label: 'Nominal (Rp)', placeholder: 'Contoh: 150000 (atau otomatis dari OCR)', keyboardType: 'numeric', required: true },
         ]}
       />
     </SafeAreaView>

@@ -103,6 +103,12 @@ export const api = {
     fetchJson<{ ok: boolean; rows?: number; updatedAt?: string; error?: string }>('/api/work/sync', {
       method: 'POST',
     }),
+  saveState: (data: Record<string, unknown>) =>
+    fetchJson<{ ok: boolean }>('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data }),
+    }),
 };
 
 export type AttendanceItem = {
