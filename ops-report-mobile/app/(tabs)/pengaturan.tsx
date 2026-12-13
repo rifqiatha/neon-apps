@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Wifi,
+  ArrowLeft,
 } from 'lucide-react-native';
 import { useAppState } from '../../hooks/useAppState';
 import { useSession } from '../../store/session';
@@ -34,8 +35,19 @@ export default function PengaturanScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Menu & Pengaturan</Text>
-        <Text style={styles.subtitle}>Semua modul operasional dan sinkronisasi</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <TouchableOpacity
+            style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))}
+            accessibilityLabel="Kembali"
+          >
+            <ArrowLeft size={18} color={COLORS.text} strokeWidth={2.2} />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>Menu & Pengaturan</Text>
+            <Text style={styles.subtitle}>Semua modul operasional dan sinkronisasi</Text>
+          </View>
+        </View>
 
         <Card style={styles.profileCard} padding={16}>
           <View style={styles.profileRow}>

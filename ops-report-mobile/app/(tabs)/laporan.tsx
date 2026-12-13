@@ -2,7 +2,7 @@ import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } fr
 import React, { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Plus, Printer } from 'lucide-react-native';
+import { Plus, Printer, ArrowLeft } from 'lucide-react-native';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
 import { Card, DropdownFilter, EmptyState, FilterChips, FormModal, ListItem, PrintPreviewModal, SearchBar } from '../../components';
@@ -115,11 +115,20 @@ export default function LaporanScreen() {
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.headerTop}>
-              <View style={styles.headerText}>
-                <Text style={styles.title} numberOfLines={1}>Laporan Pekerjaan</Text>
-                <Text style={styles.subtitle} numberOfLines={1}>
-                  {filtered.length} dari {work.length} laporan operasional
-                </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                <TouchableOpacity
+                  style={styles.actionIconBtn}
+                  onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))}
+                  accessibilityLabel="Kembali"
+                >
+                  <ArrowLeft size={18} color={COLORS.text} strokeWidth={2.2} />
+                </TouchableOpacity>
+                <View style={styles.headerText}>
+                  <Text style={styles.title} numberOfLines={1}>Laporan Pekerjaan</Text>
+                  <Text style={styles.subtitle} numberOfLines={1}>
+                    {filtered.length} dari {work.length} laporan operasional
+                  </Text>
+                </View>
               </View>
               <View style={styles.headerActions}>
                 <TouchableOpacity

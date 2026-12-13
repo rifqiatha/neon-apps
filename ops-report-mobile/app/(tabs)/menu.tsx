@@ -47,14 +47,14 @@ export default function RadialMenuScreen() {
 
   // 8 Modul Operasional Presisi sisops-bsi.site dengan Nama Sederhana
   const menuItems = [
-    { id: 'absensi', label: 'Absensi', icon: <CalendarCheck size={20} color="#E11D48" />, angle: -90, route: '/(tabs)/absensi' },
-    { id: 'laporan', label: 'Laporan', icon: <ClipboardList size={20} color="#7C3AED" />, angle: -45, route: '/(tabs)/laporan' },
-    { id: 'suhu', label: 'Suhu Server', icon: <Thermometer size={20} color="#0284C7" />, angle: 0, route: '/(tabs)/suhu' },
+    { id: 'absensi', label: 'Absensi', icon: <CalendarCheck size={20} color="#E11D48" />, angle: -90, route: '/absensi' },
+    { id: 'laporan', label: 'Laporan', icon: <ClipboardList size={20} color="#7C3AED" />, angle: -45, route: '/laporan' },
+    { id: 'suhu', label: 'Suhu Server', icon: <Thermometer size={20} color="#0284C7" />, angle: 0, route: '/suhu' },
     { id: 'reimburse', label: 'Reimburse', icon: <CreditCard size={20} color="#8B5CF6" />, angle: 45, route: '/reimbursement' },
     { id: 'pengajuan', label: 'Pengajuan', icon: <FileText size={20} color="#D97706" />, angle: 90, route: '/pengajuan' },
     { id: 'keuangan', label: 'Keuangan', icon: <Wallet size={20} color="#059669" />, angle: 135, route: '/catatan-keuangan' },
     { id: 'internet', label: 'Cek Internet', icon: <Wifi size={20} color="#DB2777" />, angle: 180, route: '/internet' },
-    { id: 'pengaturan', label: 'Pengaturan', icon: <Settings size={20} color="#475569" />, angle: -135, route: '/(tabs)/pengaturan' },
+    { id: 'pengaturan', label: 'Pengaturan', icon: <Settings size={20} color="#475569" />, angle: -135, route: '/pengaturan' },
   ];
 
   return (

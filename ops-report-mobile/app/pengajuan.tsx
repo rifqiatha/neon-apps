@@ -87,7 +87,7 @@ export default function PengajuanScreen() {
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/pengaturan'))}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))}
           accessibilityLabel="Kembali"
         >
           <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />

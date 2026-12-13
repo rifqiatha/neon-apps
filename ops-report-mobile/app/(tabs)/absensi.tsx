@@ -13,6 +13,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  ArrowLeft,
   Bell,
   Calendar,
   Camera,
@@ -34,11 +35,13 @@ import { COLORS } from '../../constants/colors';
 import { useAppState } from '../../hooks/useAppState';
 import { printAbsensiReport } from '../../services/printer';
 import { PrintPreviewModal } from '../../components/PrintPreviewModal';
+import { useRouter } from 'expo-router';
 
 type AbsensiTab = 'dashboard' | 'checkin' | 'history';
 
 export default function AbsensiScreen() {
   const { normalized, loading, refresh } = useAppState();
+  const router = useRouter();
 
   const [activeSubTab, setActiveSubTab] = useState<AbsensiTab>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState('Semua');
@@ -83,7 +86,12 @@ export default function AbsensiScreen() {
       {/* Top Header & Tab Switcher */}
       <View style={styles.header}>
         <View style={styles.headerTitleRow}>
-          <Text style={styles.appTitle}>iOffice Plus</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <TouchableOpacity style={styles.iconBtn} onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))} accessibilityLabel="Kembali">
+              <ArrowLeft size={20} color="#1E293B" strokeWidth={2.2} />
+            </TouchableOpacity>
+            <Text style={styles.appTitle}>iOffice Plus</Text>
+          </View>
           <View style={styles.headerIcons}>
             <TouchableOpacity style={styles.iconBtn}>
               <Search size={20} color="#1E293B" strokeWidth={2.2} />

@@ -12,5 +12,5 @@ export default function RootIndex() {
     return <Redirect href="/login" />;
   }
 
-  return <Redirect href="/(tabs)/menu" />;
+  return <Redirect href="/menu" />;
 }

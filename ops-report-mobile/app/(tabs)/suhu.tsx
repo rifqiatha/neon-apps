@@ -9,12 +9,13 @@ import {
 } from 'react-native';
 import React, { useCallback, useMemo, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertTriangle, CheckCircle2, Droplets, Plus, Printer, Thermometer, Trash2 } from 'lucide-react-native';
+import { AlertTriangle, CheckCircle2, Droplets, Plus, Printer, Thermometer, Trash2, ArrowLeft } from 'lucide-react-native';
 import { Card, DropdownFilter, EmptyState, FormModal, ListItem, PrintPreviewModal, SectionHeader, SyncButton } from '../../components';
 import { COLORS } from '../../constants/colors';
 import { useAppState } from '../../hooks/useAppState';
 import { useAppStore } from '../../store/state';
 import type { ServerReading } from '../../services/api';
+import { useRouter } from 'expo-router';
 
 const ROOMS = ['R. Server Lantai 5', 'R. 610 Kaca'];
 const MONTHS = ['Semua', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -23,6 +24,7 @@ const ROOM_FILTERS = ['Semua', 'R. Server Lantai 5', 'R. 610 Kaca'];
 const PAGE_SIZE = 40;
 
 export default function SuhuScreen() {
+  const router = useRouter();
   const { normalized, loading, syncingServer, error, syncNotice, refresh, syncSheets } = useAppState();
   const addServerReading = useAppStore((state) => state.addServerReading);
   const deleteAllServerReadings = useAppStore((state) => state.deleteAllServerReadings);
@@ -158,6 +160,13 @@ export default function SuhuScreen() {
   const headerComponent = (
     <View style={styles.headerWrap}>
       <View style={styles.titleRow}>
+        <TouchableOpacity
+          style={styles.actionIconBtn}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))}
+          accessibilityLabel="Kembali"
+        >
+          <ArrowLeft size={18} color={COLORS.text} strokeWidth={2.2} />
+        </TouchableOpacity>
         <View style={styles.headerIcon}>
           <Thermometer size={22} color={COLORS.primary} strokeWidth={2.3} />
         </View>

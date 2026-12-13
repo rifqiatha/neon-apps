@@ -89,7 +89,7 @@ export default function RootLayout() {
     ({ url }: { url: string }) => {
       const parsed = Linking.parse(url);
       const path = parsed.path?.replace(/^\/+/, '') ?? '';
-      const destination = path ? `/${path}` : '/(tabs)/menu';
+      const destination = path ? `/${path}` : '/menu';
 
       if (authenticated) router.push(destination as any);
       else setPendingUrl(destination);

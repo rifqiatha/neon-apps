@@ -51,7 +51,7 @@ export default function DetailScreen() {
         onPress: async () => {
           await deleteFn();
           if (router.canGoBack()) router.back();
-          else router.replace('/(tabs)');
+          else router.replace('/menu');
         },
       },
     ]);
@@ -62,7 +62,7 @@ export default function DetailScreen() {
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Kembali"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/menu'))}
         style={styles.back}
       >
         <ArrowLeft size={20} color={COLORS.text} strokeWidth={2.2} />
