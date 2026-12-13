@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
   readingMeta: { fontSize: 11, color: COLORS.textMuted, fontStyle: 'italic' },
   filterCard: { marginBottom: 14, backgroundColor: COLORS.surface },
   filterCardTitle: { fontSize: 13, fontWeight: '800', color: COLORS.text, marginBottom: 8 },
-  filterRow: { flexDirection: 'row', gap: 8 },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   sectionHeaderWrap: { marginBottom: 8 },
   footerWrap: { marginTop: 14, gap: 14 },
   loadMoreBtn: {

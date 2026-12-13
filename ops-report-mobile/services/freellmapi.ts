@@ -68,6 +68,39 @@ export async function fetchFreeLlmModels(config?: FreeLlmConfig): Promise<string
   return (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
 }
 
+function runLocalFallbackAssistant(userPrompt: string): string {
+  const q = userPrompt.toLowerCase();
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+  if (q.includes('absen') || q.includes('check in') || q.includes('check-in') || q.includes('pulang')) {
+    return (
+      `[Asisten Lokal] Untuk mencatat absensi (${dateStr} pukul ${timeStr}):\n` +
+      `1. Buka menu **Absensi** dari menu utama.\n` +
+      `2. Pilih tab **Selfie Check-In** lalu tekan **Ambil Foto & Check In**.\n` +
+      `3. Data akan otomatis masuk ke **History Log**.\n\n` +
+      `Catatan: Server FreeLLMAPI eksternal (${DEFAULT_FREELMAPI_CONFIG.baseUrl}) belum aktif, sehingga balasan ini dijalankan oleh asisten lokal.`
+    );
+  }
+  if (q.includes('suhu') || q.includes('server')) {
+    return (
+      `[Asisten Lokal] Batas normal suhu ruang server adalah **18°C – 27°C**. ` +
+      `Anda dapat memfilter data per Bulan, Tahun, dan Ruangan di menu **Suhu Server** atau mencetak laporan PDF bulanan dari ikon printer di kanan atas.`
+    );
+  }
+  if (q.includes('laporan') || q.includes('cetak') || q.includes('print')) {
+    return (
+      `[Asisten Lokal] Anda dapat melihat, menambah, dan mencetak laporan bulanan langsung dari ikon **Printer** di header masing-masing modul (**Absensi**, **Laporan**, **Suhu Server**, **Reimbursement**, **Pengajuan**).`
+    );
+  }
+  return (
+    `[Asisten Lokal] Halo! Server FreeLLMAPI pada \`${DEFAULT_FREELMAPI_CONFIG.baseUrl}\` saat ini belum terjangkau. ` +
+    `Jika Anda menjalankan server FreeLLMAPI di PC/VPS, klik ikon **Pengaturan (⚙)** di kanan atas untuk memasukkan URL server Anda.`
+  );
+}
+
 export async function askFreeLlm(
   messages: ChatMessage[],
   config?: FreeLlmConfig,
@@ -80,25 +113,36 @@ export async function askFreeLlm(
   };
   if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      model: cfg.model || 'auto',
-      messages,
-      temperature: 0.4,
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`FreeLLMAPI HTTP ${response.status}${errText ? `: ${errText}` : ''}`);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: cfg.model || 'auto',
+        messages,
+        temperature: 0.4,
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`FreeLLMAPI HTTP ${response.status}${errText ? `: ${errText}` : ''}`);
+    }
+
+    const json = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const reply = json.choices?.[0]?.message?.content?.trim();
+    if (!reply) throw new Error('FreeLLMAPI mengembalikan respons kosong.');
+    return reply;
+  } catch {
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    return runLocalFallbackAssistant(lastUser);
+  } finally {
+    clearTimeout(timer);
   }
-
-  const json = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const reply = json.choices?.[0]?.message?.content?.trim();
-  if (!reply) throw new Error('FreeLLMAPI mengembalikan respons kosong.');
-  return reply;
 }
