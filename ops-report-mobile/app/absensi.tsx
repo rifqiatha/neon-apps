@@ -30,11 +30,11 @@ import {
   UserX,
   X,
 } from 'lucide-react-native';
-import { Card, EmptyState, FilterChips, FormModal, ListItem, SearchBar, SectionHeader } from '../../components';
-import { COLORS } from '../../constants/colors';
-import { useAppState } from '../../hooks/useAppState';
-import { printAbsensiReport } from '../../services/printer';
-import { PrintPreviewModal } from '../../components/PrintPreviewModal';
+import { Card, EmptyState, FilterChips, FormModal, ListItem, SearchBar, SectionHeader } from '../components';
+import { COLORS } from '../constants/colors';
+import { useAppState } from '../hooks/useAppState';
+import { printAbsensiReport } from '../services/printer';
+import { PrintPreviewModal } from '../components/PrintPreviewModal';
 import { useRouter } from 'expo-router';
 
 type AbsensiTab = 'dashboard' | 'checkin' | 'history';

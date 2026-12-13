@@ -95,6 +95,15 @@ export async function printAbsensiReport(items: Array<{ name: string; date: stri
   await printCustomHtml(`Absensi - ${month} ${year}`, html, `Absensi ${month} ${year} - ${items.length} data`);
 }
 
+function getIndonesianDayName(dateStr: string): string {
+  const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const parsed = new Date(dateStr);
+  if (!Number.isNaN(parsed.getTime())) {
+    return days[parsed.getDay()];
+  }
+  return '';
+}
+
 export async function printLemburReport(items: Array<{ name: string; date: string; timeIn: string; timeOut: string; status: string }>, month: string, year: string) {
   const rows = items
     .map((it, idx) => {
@@ -102,12 +111,13 @@ export async function printLemburReport(items: Array<{ name: string; date: strin
       let rowClass = '';
       if (st.includes('libur') || st.includes('merah')) rowClass = 'row-red';
       else if (st.includes('izin') || st.includes('cuti')) rowClass = 'row-yellow';
+      const dayName = getIndonesianDayName(it.date) || '-';
 
       return `
       <tr class="${rowClass}">
         <td style="text-align: center;">${idx + 1}</td>
         <td style="text-align: center;">${it.date}</td>
-        <td style="text-align: center;">Jumat</td>
+        <td style="text-align: center;">${dayName}</td>
         <td style="text-align: center;">${it.timeIn || '08:00'}</td>
         <td style="text-align: center;">${it.timeOut || '17:00'}</td>
         <td style="text-align: center;">8j 00m</td>
@@ -145,12 +155,13 @@ export async function printLemburReport(items: Array<{ name: string; date: strin
 }
 
 export async function printLaporanReport(items: Array<{ title: string; problem: string; solution: string; category: string; date: string }>, month: string, year: string) {
+  const shortMonthYear = `${month.slice(0, 3)} ${year.slice(-2)}`;
   const rows = items
     .map(
       (it, idx) => `
       <tr>
         <td style="text-align: center; width: 30px;">${idx + 1}</td>
-        <td style="text-align: center; width: 60px;">Nov 26</td>
+        <td style="text-align: center; width: 60px;">${shortMonthYear}</td>
         <td style="width: 80px;">${it.date}</td>
         <td><strong>${it.title}</strong></td>
         <td>${it.problem}</td>
@@ -190,11 +201,14 @@ export async function printSuhuReport(room: string, items: Array<{ date: string;
       if (st.includes('libur') || st.includes('merah')) rowClass = 'row-red';
       else if (st.includes('izin') || st.includes('cuti')) rowClass = 'row-yellow';
 
+      const dayName = getIndonesianDayName(it.date);
+      const dayDateLabel = dayName ? `${dayName}, ${it.date}` : it.date;
+
       return `
       <tr class="${rowClass}">
         <td style="text-align: center;">${idx + 1}</td>
         <td style="text-align: center;">${it.date}</td>
-        <td style="text-align: center;">Senin, ${it.date}</td>
+        <td style="text-align: center;">${dayDateLabel}</td>
         <td style="text-align: center;">${it.time || '12:00'}</td>
         <td style="text-align: center;">${it.temperature || '24.0°C'}</td>
         <td style="text-align: center;">${it.humidity || '50%'}</td>

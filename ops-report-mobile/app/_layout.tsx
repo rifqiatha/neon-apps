@@ -131,6 +131,10 @@ export default function RootLayout() {
         <Stack.Screen name="reimbursement" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="pengajuan" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="internet" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="absensi" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="laporan" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="suhu" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="pengaturan" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="detail/[id]" options={{ animation: 'slide_from_right' }} />
       </Stack>
     </SafeAreaProvider>

@@ -1,4 +1,4 @@
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import React, { useCallback } from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,10 +14,10 @@ import {
   Wifi,
   ArrowLeft,
 } from 'lucide-react-native';
-import { useAppState } from '../../hooks/useAppState';
-import { useSession } from '../../store/session';
-import { Card, ListItem, SectionHeader } from '../../components';
-import { COLORS } from '../../constants/colors';
+import { useAppState } from '../hooks/useAppState';
+import { useSession } from '../store/session';
+import { Card, ListItem, SectionHeader } from '../components';
+import { COLORS } from '../constants/colors';
 
 export default function PengaturanScreen() {
   const { normalized, loading, syncingServer, error, syncNotice, refresh, syncSheets } = useAppState();

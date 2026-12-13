@@ -10,11 +10,11 @@ import {
 import React, { useCallback, useMemo, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertTriangle, CheckCircle2, Droplets, Plus, Printer, Thermometer, Trash2, ArrowLeft } from 'lucide-react-native';
-import { Card, DropdownFilter, EmptyState, FormModal, ListItem, PrintPreviewModal, SectionHeader, SyncButton } from '../../components';
-import { COLORS } from '../../constants/colors';
-import { useAppState } from '../../hooks/useAppState';
-import { useAppStore } from '../../store/state';
-import type { ServerReading } from '../../services/api';
+import { Card, DropdownFilter, EmptyState, FormModal, ListItem, PrintPreviewModal, SectionHeader, SyncButton } from '../components';
+import { COLORS } from '../constants/colors';
+import { useAppState } from '../hooks/useAppState';
+import { useAppStore } from '../store/state';
+import type { ServerReading } from '../services/api';
 import { useRouter } from 'expo-router';
 
 const ROOMS = ['R. Server Lantai 5', 'R. 610 Kaca'];
@@ -307,48 +307,6 @@ export default function SuhuScreen() {
           subtitle={lastSyncAt ? lastSyncAt.toLocaleString('id-ID') : 'Belum tersedia'}
           chevron={false}
         />
-        {lastResult ? (
-          <ListItem
-            title="Hasil terakhir"
-            subtitle={`Ruangan: ${(lastResult.rooms ?? []).join(', ') || '—'}`}
-            rightText={`${lastResult.rows ?? 0} baris`}
-            status={lastResult.partial ? 'Parsial' : 'Selesai'}
-            chevron={false}
-          />
-        ) : null}
-
-        {typeof sync?.lastError === 'string' && sync.lastError.length > 0 ? (
-          <View style={styles.warningBox}>
-            <AlertTriangle size={16} color="#B45309" strokeWidth={2.2} />
-            <Text style={styles.warningText}>{sync.lastError}</Text>
-          </View>
-        ) : null}
-
-        {syncNotice ? (
-          <View style={styles.noticeBox}>
-            <Text style={styles.noticeText}>{syncNotice}</Text>
-          </View>
-        ) : null}
-
-        {error ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.actionStack}>
-          <SyncButton
-            onPress={onRefresh}
-            syncing={loading}
-            label="Muat ulang data suhu"
-          />
-          <SyncButton
-            onPress={() => void syncSheets()}
-            syncing={syncingServer}
-            label="Tarik ulang Google Sheet di server"
-            variant="secondary"
-          />
-        </View>
       </Card>
     </View>
   );
@@ -356,24 +314,28 @@ export default function SuhuScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <FlatList
-        style={styles.list}
+        style={styles.container}
         data={pagedRows}
-        keyExtractor={(item, idx) => `${item.date}-${item.room}-${item.time}-${idx}`}
+        keyExtractor={(item, index) => `${item.room}-${item.date}-${index}`}
         renderItem={renderItem}
         ListHeaderComponent={headerComponent}
         ListFooterComponent={footerComponent}
-        ListEmptyComponent={
-          <EmptyState
-            message={loading && !normalized ? 'Memuat data suhu server…' : 'Belum ada riwayat pembacaan suhu.'}
-            loading={loading && !normalized}
-          />
-        }
         refreshControl={
           <RefreshControl
-            refreshing={loading}
+            refreshing={loading || syncingServer}
             onRefresh={onRefresh}
             colors={[COLORS.primary]}
             tintColor={COLORS.primary}
+          />
+        }
+        ListEmptyComponent={
+          <EmptyState
+            message={
+              loading && !normalized
+                ? 'Memuat data suhu server…'
+                : error ?? 'Tidak ada data pembacaan suhu.'
+            }
+            loading={loading && !normalized}
           />
         }
         contentContainerStyle={styles.content}
@@ -384,25 +346,25 @@ export default function SuhuScreen() {
         onClose={() => setModalVisible(false)}
         onSubmit={handleAddSubmit}
         title={`Input Suhu (${selectedRoomForInput})`}
-        subtitle="Formulir pencatatan suhu & kelembapan ruang server"
+        subtitle="Pencatatan suhu & kelembapan ruang server harian"
         fields={[
           {
             key: 'room',
-            label: 'Pilih Ruangan',
+            label: 'Ruangan Server',
             type: 'chip',
             chipOptions: ['R. Server Lantai 5', 'R. 610 Kaca'],
             initialValue: selectedRoomForInput,
           },
-          { key: 'temperature', label: 'Nilai Suhu (°C)', placeholder: 'Contoh: 22.5', keyboardType: 'numeric', required: true },
-          { key: 'humidity', label: 'Kelembapan (%)', placeholder: 'Contoh: 55%', keyboardType: 'numeric' },
+          { key: 'temperature', label: 'Suhu (°C)', placeholder: 'Contoh: 24.5°C', required: true },
+          { key: 'humidity', label: 'Kelembapan (%)', placeholder: 'Contoh: 50%', required: true },
           {
             key: 'status',
-            label: 'Status Pembacaan',
+            label: 'Status Kondisi',
             type: 'chip',
             chipOptions: ['Normal', 'Abnormal'],
             initialValue: 'Normal',
           },
-          { key: 'paraf', label: 'Paraf / Petugas', placeholder: 'Nama/Paraf pencatat', initialValue: 'Admin' },
+          { key: 'paraf', label: 'Paraf Petugas', placeholder: 'Nama Admin / Petugas', initialValue: 'Admin' },
           { key: 'date', label: 'Tanggal', placeholder: 'DD/MM/YYYY', initialValue: new Date().toLocaleDateString('id-ID') },
         ]}
       />
@@ -410,7 +372,7 @@ export default function SuhuScreen() {
       <PrintPreviewModal
         visible={printModalVisible}
         onClose={() => setPrintModalVisible(false)}
-        moduleName="Suhu Server"
+        moduleName={`Suhu Ruang Server (${roomFilter})`}
         items={printItems}
       />
     </SafeAreaView>
@@ -419,23 +381,25 @@ export default function SuhuScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
-  list: { flex: 1 },
+  container: { flex: 1 },
   content: { padding: 16, paddingBottom: 32 },
-  headerWrap: { marginBottom: 12 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  headerWrap: { marginBottom: 4 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 10,
+  },
   headerIcon: {
     width: 40,
     height: 40,
     borderRadius: 12,
     backgroundColor: COLORS.primarySoft,
-    borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0,
   },
   titleTextWrap: { flex: 1, minWidth: 0 },
-  title: { fontSize: 21, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
+  title: { fontSize: 22, fontWeight: '800', color: COLORS.text, letterSpacing: -0.4 },
   subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 1 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   actionIconBtn: {
@@ -453,92 +417,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
-  heroGrid: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  roomCardTouch: { flex: 1, minWidth: 0 },
-  roomCard: { flex: 1, minWidth: 0 },
-  roomTopRow: {
+  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  heroGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-    gap: 2,
+    gap: 12,
+    marginBottom: 14,
   },
-  roomName: { fontSize: 11.5, fontWeight: '700', color: COLORS.textSecondary, flex: 1, minWidth: 0 },
+  roomCardTouch: { flex: 1 },
+  roomCard: { backgroundColor: COLORS.surface },
+  roomTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  roomName: { fontSize: 13, fontWeight: '700', color: COLORS.textSecondary, flex: 1 },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-    borderRadius: 999,
-    flexShrink: 0,
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
   badgeSuccess: { backgroundColor: COLORS.successBg },
   badgeDanger: { backgroundColor: COLORS.dangerBg },
-  statusBadgeText: { fontSize: 9, fontWeight: '800', textTransform: 'uppercase' },
+  statusBadgeText: { fontSize: 10, fontWeight: '800' },
   textSuccess: { color: '#047857' },
   textDanger: { color: '#B91C1C' },
-  tempBig: { fontSize: 22, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5 },
-  humidityRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5 },
-  humidityText: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '600', flex: 1 },
-  readingMeta: { fontSize: 10.5, color: COLORS.textMuted, marginTop: 4 },
-  filterCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-    marginBottom: 14,
-  },
-  filterCardTitle: { fontSize: 13, fontWeight: '800', color: COLORS.text, marginBottom: 10 },
-  filterRow: { gap: 10 },
-  sectionHeaderWrap: { marginTop: 4 },
-  footerWrap: { marginTop: 6, gap: 12 },
+  tempBig: { fontSize: 26, fontWeight: '800', color: COLORS.text, letterSpacing: -0.5, marginBottom: 4 },
+  humidityRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 4 },
+  humidityText: { fontSize: 11.5, color: COLORS.textMuted, fontWeight: '600' },
+  readingMeta: { fontSize: 11, color: COLORS.textMuted, fontStyle: 'italic' },
+  filterCard: { marginBottom: 14, backgroundColor: COLORS.surface },
+  filterCardTitle: { fontSize: 13, fontWeight: '800', color: COLORS.text, marginBottom: 8 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  sectionHeaderWrap: { marginBottom: 8 },
+  footerWrap: { marginTop: 14, gap: 14 },
   loadMoreBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-  },
-  loadMoreText: { fontSize: 13.5, fontWeight: '700', color: COLORS.primary },
-  syncCard: { marginTop: 4 },
-  warningBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: COLORS.warningBg,
-    borderWidth: 1,
-    borderColor: COLORS.warningBorder,
     borderRadius: 12,
-    padding: 12,
-    marginTop: 4,
+    padding: 14,
+    alignItems: 'center',
   },
-  warningText: { flex: 1, fontSize: 12.5, color: '#92400E', lineHeight: 18 },
-  noticeBox: {
-    backgroundColor: COLORS.infoBg,
-    borderWidth: 1,
-    borderColor: COLORS.infoBorder,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 10,
-  },
-  noticeText: { fontSize: 12.5, color: '#1E40AF', fontWeight: '600' },
-  errorBox: {
-    backgroundColor: COLORS.dangerBg,
-    borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 10,
-  },
-  errorText: { fontSize: 12.5, color: COLORS.danger, fontWeight: '600' },
-  actionStack: { gap: 10, marginTop: 14 },
+  loadMoreText: { color: COLORS.primary, fontSize: 13, fontWeight: '800' },
+  syncCard: { backgroundColor: COLORS.surface },
 });

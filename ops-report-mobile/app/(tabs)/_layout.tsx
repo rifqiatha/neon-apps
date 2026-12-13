@@ -27,15 +27,11 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { display: 'none' }, // Tab bar dihapus 100% sesuai permintaan user
+        tabBarStyle: { display: 'none' },
       }}
     >
       <Tabs.Screen name="menu" options={{ title: 'Menu' }} />
       <Tabs.Screen name="index" options={{ href: null }} />
-      <Tabs.Screen name="absensi" options={{ href: null }} />
-      <Tabs.Screen name="laporan" options={{ href: null }} />
-      <Tabs.Screen name="suhu" options={{ href: null }} />
-      <Tabs.Screen name="pengaturan" options={{ href: null }} />
     </Tabs>
   );
 }
