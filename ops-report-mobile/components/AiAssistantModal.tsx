@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -39,6 +42,9 @@ export function AiAssistantModal({
   const [apiKey, setApiKey] = useState('');
   const [model, setModel] = useState('auto');
   const [error, setError] = useState<string | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const chatRef = useRef<any>(null);
+  const [kbHeight, setKbHeight] = useState(0);
 
   useEffect(() => {
     if (visible) {
@@ -48,6 +54,21 @@ export function AiAssistantModal({
         setModel(cfg.model);
       });
     }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) {
+      setKbHeight(0);
+      return;
+    }
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) =>
+      setKbHeight(e.endCoordinates.height),
+    );
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKbHeight(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
   }, [visible]);
 
   const handleSaveConfig = async () => {
@@ -88,15 +109,27 @@ export function AiAssistantModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
+      <View
+        style={[
+          styles.overlay,
+          Platform.OS === 'android' && kbHeight > 0 ? { paddingBottom: kbHeight } : null,
+        ]}
+      >
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={[
+            styles.sheet,
+            Platform.OS === 'android' && kbHeight > 0 ? styles.sheetKeyboardOpen : null,
+          ]}
+        >
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.botBadge}>
                 <Bot size={18} color="#0284C7" strokeWidth={2.2} />
               </View>
-              <View>
-                <Text style={styles.title}>AI Assistant ({moduleName})</Text>
+              <View style={styles.headerTitleWrap}>
+                <Text style={styles.title} numberOfLines={1}>AI Assistant ({moduleName})</Text>
                 <Text style={styles.subtitle}>Powered by FreeLLMAPI</Text>
               </View>
             </View>
@@ -123,6 +156,8 @@ export function AiAssistantModal({
                 onChangeText={setBaseUrl}
                 placeholder="http://10.0.2.2:3000/v1"
                 autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
               />
               <Text style={styles.configLabel}>Model / Agent</Text>
               <TextInput
@@ -147,7 +182,14 @@ export function AiAssistantModal({
             </View>
           )}
 
-          <ScrollView style={styles.chatArea} contentContainerStyle={styles.chatContent}>
+          <ScrollView
+            ref={chatRef}
+            style={styles.chatArea}
+            contentContainerStyle={styles.chatContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={() => chatRef.current?.scrollToEnd({ animated: true })}
+          >
             {messages.length === 0 && (
               <Text style={styles.emptyText}>
                 Tanyakan apa saja terkait {moduleName}, analisis data, atau troubleshooting error.
@@ -176,11 +218,16 @@ export function AiAssistantModal({
               placeholderTextColor="#94A3B8"
               multiline
             />
-            <TouchableOpacity style={styles.sendBtn} onPress={handleSend} disabled={loading}>
+            <TouchableOpacity
+              style={[styles.sendBtn, (loading || !prompt.trim()) && styles.sendBtnDisabled]}
+              onPress={handleSend}
+              disabled={loading || !prompt.trim()}
+              activeOpacity={0.85}
+            >
               <Send size={18} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -192,13 +239,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
     justifyContent: 'flex-end',
   },
+  backdrop: { flex: 1 },
   sheet: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    height: '85%',
     maxHeight: '85%',
-    minHeight: '55%',
     padding: 16,
+  },
+  sheetKeyboardOpen: {
+    height: '100%',
+    maxHeight: '100%',
   },
   header: {
     flexDirection: 'row',
@@ -208,7 +260,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerLeft: { flex: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerTitleWrap: { flexShrink: 1 },
   botBadge: {
     width: 36,
     height: 36,
@@ -289,6 +342,7 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     maxHeight: 90,
     color: '#0F172A',
+    textAlignVertical: 'top',
   },
   sendBtn: {
     width: 42,
@@ -298,4 +352,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sendBtnDisabled: { opacity: 0.45 },
 });

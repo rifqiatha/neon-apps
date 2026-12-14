@@ -1,5 +1,6 @@
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -39,6 +40,7 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [kbHeight, setKbHeight] = useState(0);
 
   useEffect(() => {
     if (visible) {
@@ -50,6 +52,21 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
       setError(null);
     }
   }, [visible, fields]);
+
+  useEffect(() => {
+    if (!visible) {
+      setKbHeight(0);
+      return;
+    }
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) =>
+      setKbHeight(e.endCoordinates.height),
+    );
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKbHeight(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [visible]);
 
   const handleChange = (key: string, val: string) => {
     setFormData((prev) => ({ ...prev, [key]: val }));
@@ -82,7 +99,12 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
       transparent
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
+      <View
+        style={[
+          styles.overlay,
+          Platform.OS === 'android' && kbHeight > 0 ? { paddingBottom: kbHeight } : null,
+        ]}
+      >
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -198,6 +220,7 @@ const styles = StyleSheet.create({
   },
   avoidView: {
     maxHeight: '88%',
+    width: '100%',
   },
   sheet: {
     backgroundColor: COLORS.surface,

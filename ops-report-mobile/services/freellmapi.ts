@@ -12,6 +12,16 @@ export const DEFAULT_FREELMAPI_CONFIG = {
   model: 'auto',
 };
 
+const CHAT_TIMEOUT_MS = 60000;
+const MODELS_TIMEOUT_MS = 15000;
+
+function normalizeBaseUrl(raw: string): string {
+  let url = (raw || '').trim().replace(/\/+$/, '');
+  // Toleransi bila pengguna menempel URL endpoint lengkap.
+  url = url.replace(/\/chat\/completions$/, '').replace(/\/models$/, '');
+  return url || DEFAULT_FREELMAPI_CONFIG.baseUrl;
+}
+
 export type FreeLlmConfig = {
   baseUrl: string;
   apiKey: string;
@@ -56,16 +66,22 @@ export async function saveFreeLlmConfig(config: Partial<FreeLlmConfig>): Promise
 
 export async function fetchFreeLlmModels(config?: FreeLlmConfig): Promise<string[]> {
   const cfg = config ?? (await getFreeLlmConfig());
-  const url = `${cfg.baseUrl.replace(/\/+$/, '')}/models`;
+  const url = `${normalizeBaseUrl(cfg.baseUrl)}/models`;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
 
-  const response = await fetch(url, { method: 'GET', headers });
-  if (!response.ok) {
-    throw new Error(`FreeLLMAPI HTTP ${response.status}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MODELS_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { method: 'GET', headers, signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`FreeLLMAPI HTTP ${response.status}`);
+    }
+    const json = (await response.json()) as { data?: Array<{ id?: string }> };
+    return (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
+  } finally {
+    clearTimeout(timer);
   }
-  const json = (await response.json()) as { data?: Array<{ id?: string }> };
-  return (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
 }
 
 function runLocalFallbackAssistant(userPrompt: string): string {
@@ -106,7 +122,7 @@ export async function askFreeLlm(
   config?: FreeLlmConfig,
 ): Promise<string> {
   const cfg = config ?? (await getFreeLlmConfig());
-  const url = `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const url = `${normalizeBaseUrl(cfg.baseUrl)}/chat/completions`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -114,7 +130,7 @@ export async function askFreeLlm(
   if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
 
   try {
     const response = await fetch(url, {
@@ -125,6 +141,7 @@ export async function askFreeLlm(
         model: cfg.model || 'auto',
         messages,
         temperature: 0.4,
+        stream: false,
       }),
     });
 
