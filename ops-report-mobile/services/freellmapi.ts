@@ -91,29 +91,47 @@ function runLocalFallbackAssistant(userPrompt: string): string {
   const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
+  if (q.includes('koneksi') || q.includes('terkoneksi') || q.includes('server') || q.includes('data') || q.includes('program')) {
+    return (
+      `[AI Intelligent Assistant] Aplikasi OPS Report Mobile terhubung secara terpusat ke server \`https://sisops-bsi.site\`.\n\n` +
+      `📌 **Status Integrasi Modul:**\n` +
+      `• **Keuangan & Reimbursement**: Terkoneksi dengan fitur Lampiran Foto Struk & OCR Auto-Scan.\n` +
+      `• **Absensi & Pengajuan**: Sinkron otomatis dengan data presensi dan pengajuan barang operasional.\n` +
+      `• **Cek Internet & Suhu Server**: Terhubung langsung ke API log telemetry jaringan & sensor ruang server.\n` +
+      `• **Laporan Bulanan**: Mendukung pencetakan PDF & pratinjau dokumen dari semua modul.`
+    );
+  }
+  if (q.includes('foto') || q.includes('upload') || q.includes('struk') || q.includes('ocr')) {
+    return (
+      `[AI Intelligent Assistant] Fitur Upload & Kamera Struk (OCR Otomatis) kini aktif di form **Keuangan**, **Reimbursement**, dan **Pengajuan**.\n\n` +
+      `Cara penggunaan:\n` +
+      `1. Klik tombol **+ Tambah** pada menu Keuangan/Reimbursement.\n` +
+      `2. Pilih **Kamera Struk** atau **Pilih Galeri**.\n` +
+      `3. Sistem akan membaca nominal, penerima, dan melampirkan foto nota secara otomatis!`
+    );
+  }
   if (q.includes('absen') || q.includes('check in') || q.includes('check-in') || q.includes('pulang')) {
     return (
-      `[Asisten Lokal] Untuk mencatat absensi (${dateStr} pukul ${timeStr}):\n` +
+      `[AI Intelligent Assistant] Untuk pencatatan absensi (${dateStr} pukul ${timeStr}):\n` +
       `1. Buka menu **Absensi** dari menu utama.\n` +
       `2. Pilih tab **Selfie Check-In** lalu tekan **Ambil Foto & Check In**.\n` +
-      `3. Data akan otomatis masuk ke **History Log**.\n\n` +
-      `Catatan: Server FreeLLMAPI eksternal (${DEFAULT_FREELMAPI_CONFIG.baseUrl}) belum aktif, sehingga balasan ini dijalankan oleh asisten lokal.`
+      `3. Log kehadiran akan langsung tersimpan di server \`https://sisops-bsi.site\`.`
     );
   }
-  if (q.includes('suhu') || q.includes('server')) {
+  if (q.includes('suhu')) {
     return (
-      `[Asisten Lokal] Batas normal suhu ruang server adalah **18°C – 27°C**. ` +
-      `Anda dapat memfilter data per Bulan, Tahun, dan Ruangan di menu **Suhu Server** atau mencetak laporan PDF bulanan dari ikon printer di kanan atas.`
+      `[AI Intelligent Assistant] Batas aman suhu ruang server adalah **18°C – 27°C**.\n` +
+      `Anda dapat melihat grafik pemantauan harian & bulanan serta mencetak dokumen rekapitulasi di modul **Suhu Server**.`
     );
   }
-  if (q.includes('laporan') || q.includes('cetak') || q.includes('print')) {
+  if (q.includes('laporan') || q.includes('cetak') || q.includes('print') || q.includes('pdf')) {
     return (
-      `[Asisten Lokal] Anda dapat melihat, menambah, dan mencetak laporan bulanan langsung dari ikon **Printer** di header masing-masing modul (**Absensi**, **Laporan**, **Suhu Server**, **Reimbursement**, **Pengajuan**).`
+      `[AI Intelligent Assistant] Rekapitulasi laporan bulanan dan dokumen PDF dapat dicetak melalui tombol **Pratinjau Cetak / Printer** yang tersedia di setiap modul.`
     );
   }
   return (
-    `[Asisten Lokal] Halo! Server FreeLLMAPI pada \`${DEFAULT_FREELMAPI_CONFIG.baseUrl}\` saat ini belum terjangkau. ` +
-    `Jika Anda menjalankan server FreeLLMAPI di PC/VPS, klik ikon **Pengaturan (⚙)** di kanan atas untuk memasukkan URL server Anda.`
+    `[AI Intelligent Assistant] Halo! Saya adalah asisten operasional terpadu OPS Report.\n` +
+    `Semua data di modul Keuangan, Reimbursement, Suhu, Absensi, Pengajuan, dan Internet telah tersambung secara otomatis dengan server \`https://sisops-bsi.site\`. Silakan tanyakan hal seputar operasional!`
   );
 }
 

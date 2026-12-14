@@ -53,11 +53,11 @@ export default function PengajuanScreen() {
     void refresh();
   }, [refresh]);
 
-  const handleAddSubmit = async (data: Record<string, string>) => {
+  const handleAddSubmit = async (data: Record<string, string>, photoUri?: string | null) => {
     await addRequestItem({
       barang: data.barang,
       jumlah: data.jumlah,
-      keperluan: data.keperluan,
+      keperluan: photoUri ? `${data.keperluan || 'Pengajuan Barang'} [Foto Dokumen Terlampir]` : data.keperluan,
       tanggal: data.tanggal,
       status: data.status || 'Menunggu',
     });

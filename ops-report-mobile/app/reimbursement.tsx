@@ -56,10 +56,10 @@ export default function ReimbursementScreen() {
     void refresh();
   }, [refresh]);
 
-  const handleAddSubmit = async (data: Record<string, string>) => {
+  const handleAddSubmit = async (data: Record<string, string>, photoUri?: string | null) => {
     await addReimbursementItem({
       nama: data.nama,
-      keterangan: data.keterangan,
+      keterangan: photoUri ? `${data.keterangan || 'Klaim Biaya'} [Foto Struk Terlampir]` : data.keterangan,
       total: data.total,
       tanggal: data.tanggal,
       status: data.status || 'Menunggu',

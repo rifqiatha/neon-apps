@@ -11,6 +11,7 @@ import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ShieldCheck } from 'lucide-react-native';
 import { NeonLogo } from '../components/NeonLogo';
+import { FloatingAiButton } from '../components/FloatingAiButton';
 import { useSession } from '../store/session';
 import { COLORS } from '../constants/colors';
 
@@ -136,6 +137,7 @@ export default function RootLayout() {
         <Stack.Screen name="pengaturan" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="detail/[id]" options={{ animation: 'slide_from_right' }} />
       </Stack>
+      <FloatingAiButton />
     </SafeAreaProvider>
   );
 }

@@ -81,16 +81,17 @@ export default function CatatanKeuanganScreen() {
     return expenses.reduce((acc, curr) => acc + (curr.amount || 0), 0);
   }, [expenses]);
 
-  const handleAddSubmit = async (data: Record<string, string>) => {
+  const handleAddSubmit = async (data: Record<string, string>, photoUri?: string | null) => {
     const num = parseFloat(data.amount?.replace(/\D/g, '') || '0');
     const newItem: ExpenseItem = {
       id: `EXP-${Date.now()}`,
       date: data.date || new Date().toLocaleDateString('id-ID'),
       category: data.category || 'Operasional',
-      description: data.description || 'Pengeluaran harian',
+      description: data.ocr ? `${data.description || 'Pengeluaran Struk'} (${data.ocr})` : data.description || 'Pengeluaran harian',
       place: data.place || 'Kantor',
       amount: num,
       amountFormatted: `Rp${num.toLocaleString('id-ID')}`,
+      receipt: photoUri || undefined,
     };
     await saveExpenses([newItem, ...expenses]);
   };

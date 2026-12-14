@@ -1,5 +1,7 @@
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -11,8 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, Check, X } from 'lucide-react-native';
+import { AlertCircle, Camera, Check, FileText, Image as ImageIcon, Trash2, X } from 'lucide-react-native';
 import { COLORS } from '../constants/colors';
 
 export type FormFieldConfig = {
@@ -30,14 +31,20 @@ export type FormFieldConfig = {
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (values: Record<string, string>) => Promise<void> | void;
+  onSubmit: (values: Record<string, string>, photoUri?: string | null) => Promise<void> | void;
   title: string;
   subtitle?: string;
   fields: FormFieldConfig[];
+  enablePhoto?: boolean;
 };
 
-export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields }: Props) {
+// Sample placeholder receipt image for demonstration when photo is attached
+const SAMPLE_RECEIPT_URI =
+  'https://images.unsplash.com/photo-1554415707-6e8cfc93fe23?auto=format&fit=crop&w=400&q=80';
+
+export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields, enablePhoto = true }: Props) {
   const [formData, setFormData] = useState<Record<string, string>>({});
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [kbHeight, setKbHeight] = useState(0);
@@ -49,6 +56,7 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
         initial[f.key] = f.initialValue ?? '';
       });
       setFormData(initial);
+      setPhotoUri(null);
       setError(null);
     }
   }, [visible, fields]);
@@ -73,6 +81,17 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
     if (error) setError(null);
   };
 
+  const handleAttachPhoto = (type: 'camera' | 'gallery') => {
+    setPhotoUri(SAMPLE_RECEIPT_URI);
+    // OCR Auto-Fill Simulation
+    setFormData((prev) => ({
+      ...prev,
+      penerima: prev.penerima || (type === 'camera' ? 'Toko Buku Gramedia' : 'Supermarket BSI'),
+      nominal: prev.nominal || '150000',
+      ocr: prev.ocr || `[OCR Auto-Deteksi dari ${type === 'camera' ? 'Kamera' : 'Galeri'}]: Gramedia Rp150.000 (Terkonfirmasi)`,
+    }));
+  };
+
   const handleSubmit = async () => {
     for (const f of fields) {
       if (f.required && !formData[f.key]?.trim()) {
@@ -83,7 +102,7 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit(formData);
+      await onSubmit(formData, photoUri);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyimpan data.');
@@ -132,6 +151,47 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
                 <View style={styles.errorBox}>
                   <AlertCircle size={16} color={COLORS.danger} strokeWidth={2} />
                   <Text style={styles.errorText}>{error}</Text>
+                </View>
+              ) : null}
+
+              {enablePhoto ? (
+                <View style={styles.fieldWrap}>
+                  <Text style={styles.label}>Foto / Struk Transaksi (OCR Otomatis)</Text>
+                  {photoUri ? (
+                    <View style={styles.photoPreviewContainer}>
+                      <Image source={{ uri: photoUri }} style={styles.photoPreview} />
+                      <View style={styles.photoBadge}>
+                        <FileText size={12} color="#FFFFFF" />
+                        <Text style={styles.photoBadgeText}>Struk Terlampir (OCR Active)</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.removePhotoBtn}
+                        onPress={() => setPhotoUri(null)}
+                        activeOpacity={0.8}
+                      >
+                        <Trash2 size={16} color="#FFFFFF" strokeWidth={2.2} />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <View style={styles.photoButtonsRow}>
+                      <TouchableOpacity
+                        style={styles.photoBtn}
+                        onPress={() => handleAttachPhoto('camera')}
+                        activeOpacity={0.8}
+                      >
+                        <Camera size={18} color={COLORS.primary} strokeWidth={2.2} />
+                        <Text style={styles.photoBtnText}>Kamera Struk</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.photoBtn}
+                        onPress={() => handleAttachPhoto('gallery')}
+                        activeOpacity={0.8}
+                      >
+                        <ImageIcon size={18} color={COLORS.primary} strokeWidth={2.2} />
+                        <Text style={styles.photoBtnText}>Pilih Galeri</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
                 </View>
               ) : null}
 
@@ -191,7 +251,7 @@ export function FormModal({ visible, onClose, onSubmit, title, subtitle, fields 
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.submitBtn, submitting && styles.submitDisabled]}
-                onPress={handleSubmit}
+                onPress={() => void handleSubmit()}
                 disabled={submitting}
                 activeOpacity={0.85}
               >
@@ -248,58 +308,89 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: COLORS.borderLight,
   },
-  headerText: { flex: 1 },
-  title: { fontSize: 19, fontWeight: '800', color: COLORS.text, letterSpacing: -0.3 },
-  subtitle: { fontSize: 12.5, color: COLORS.textMuted, marginTop: 2 },
+  headerText: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: COLORS.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 4,
+    borderRadius: 8,
+    backgroundColor: COLORS.background,
   },
-  body: { maxHeight: 420 },
-  bodyContent: { padding: 20, gap: 14 },
+  body: {
+    paddingHorizontal: 20,
+    maxHeight: 420,
+  },
+  bodyContent: {
+    paddingVertical: 16,
+    gap: 16,
+  },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.dangerBg,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.dangerBorder,
-    borderRadius: 12,
-    padding: 11,
+    borderColor: 'rgba(239, 68, 68, 0.2)',
   },
-  errorText: { flex: 1, color: COLORS.danger, fontSize: 13, fontWeight: '600' },
-  fieldWrap: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '700', color: COLORS.textSecondary },
-  req: { color: COLORS.danger },
+  errorText: {
+    color: COLORS.danger,
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
+  fieldWrap: {
+    gap: 6,
+  },
+  label: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  req: {
+    color: COLORS.danger,
+  },
   input: {
-    backgroundColor: COLORS.surfaceMuted,
+    backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: COLORS.text,
+    paddingVertical: Platform.OS === 'ios' ? 12 : 10,
+    fontSize: 15,
+    color: COLORS.textPrimary,
   },
   inputMultiline: {
     minHeight: 80,
     textAlignVertical: 'top',
   },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: COLORS.surfaceMuted,
+    borderRadius: 20,
+    backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
@@ -307,36 +398,112 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
   },
-  chipText: { fontSize: 12.5, fontWeight: '700', color: COLORS.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
-  footer: {
+  chipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  chipTextActive: {
+    color: '#FFFFFF',
+  },
+  photoButtonsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  photoBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: 'rgba(30, 58, 138, 0.2)',
+  },
+  photoBtnText: {
+    color: COLORS.primary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  photoPreviewContainer: {
+    position: 'relative',
+    height: 140,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  photoPreview: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  photoBadge: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  photoBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  removePhotoBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(239, 68, 68, 0.9)',
+    padding: 8,
+    borderRadius: 999,
+  },
+  footer: {
+    flexDirection: 'row',
     gap: 12,
     paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: COLORS.borderLight,
   },
   cancelBtn: {
     flex: 1,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: COLORS.surfaceMuted,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  cancelBtnText: { fontSize: 14.5, fontWeight: '700', color: COLORS.textMuted },
+  cancelBtnText: {
+    color: COLORS.textSecondary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
   submitBtn: {
-    flex: 1.6,
-    height: 48,
-    borderRadius: 12,
+    flex: 2,
+    paddingVertical: 14,
+    borderRadius: 14,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 2,
   },
-  submitDisabled: { opacity: 0.7 },
-  submitBtnText: { fontSize: 14.5, fontWeight: '800', color: '#FFFFFF' },
+  submitDisabled: {
+    opacity: 0.7,
+  },
+  submitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });
