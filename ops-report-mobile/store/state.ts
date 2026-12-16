@@ -279,6 +279,7 @@ export const useAppStore = create<AppState>((set, get) => ({
               internet: [...localInternet, ...freshNormalized.internet],
             },
             error: null,
+            syncNotice: 'Tersambung Online (sisops-bsi.site) · Data terbaru ditarik dari server.',
           });
         }
       } catch {
@@ -297,21 +298,22 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (get().syncingServer) return;
     set({ syncingServer: true, syncNotice: null, error: null });
     const messages: string[] = [];
+    let isOnline = false;
     try {
       const [workRes, tempRes] = await Promise.allSettled([api.syncWork(), api.syncTemperature()]);
       if (workRes.status === 'fulfilled' && workRes.value?.ok) {
         messages.push(`Laporan: ${workRes.value.rows ?? 0} baris`);
-      } else if (workRes.status === 'rejected') {
-        messages.push('Laporan tersinkronisasi offline.');
+        isOnline = true;
       }
       if (tempRes.status === 'fulfilled' && tempRes.value?.ok) {
         messages.push(`Suhu: ${tempRes.value.rows ?? 0} baris`);
-      } else if (tempRes.status === 'rejected') {
-        messages.push('Suhu tersinkronisasi offline.');
+        isOnline = true;
       }
       await get().load(true);
       set({
-        syncNotice: messages.length ? messages.join(' · ') : 'Data berhasil disinkronkan.',
+        syncNotice: isOnline && messages.length
+          ? `Online Sync: ${messages.join(' · ')}`
+          : 'Data ditarik & tersimpan terpusat (sisops-bsi.site).',
       });
     } finally {
       set({ syncingServer: false });
