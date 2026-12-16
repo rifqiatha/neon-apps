@@ -15,6 +15,7 @@ import {
 import { Bot, Send, Settings2, X } from 'lucide-react-native';
 import { COLORS } from '../constants/colors';
 import {
+  aiLastModel,
   askFreeLlm,
   ChatMessage,
   getFreeLlmConfig,
@@ -40,7 +41,7 @@ export function AiAssistantModal({
   const [showConfig, setShowConfig] = useState(false);
   const [baseUrl, setBaseUrl] = useState('http://10.0.2.2:3000/v1');
   const [apiKey, setApiKey] = useState('');
-  const [model, setModel] = useState('auto');
+  const [model, setModel] = useState('llama-3.3-70b-instruct,gemma-3-27b,qwen2.5-72b-instruct,gpt-4o-mini');
   const [error, setError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const chatRef = useRef<any>(null);
@@ -130,7 +131,9 @@ export function AiAssistantModal({
               </View>
               <View style={styles.headerTitleWrap}>
                 <Text style={styles.title} numberOfLines={1}>AI Assistant ({moduleName})</Text>
-                <Text style={styles.subtitle}>Powered by FreeLLMAPI</Text>
+                <Text style={styles.subtitle}>
+                  Powered by FreeLLMAPI {aiLastModel ? `(${aiLastModel})` : ''}
+                </Text>
               </View>
             </View>
             <View style={styles.headerActions}>
@@ -159,12 +162,12 @@ export function AiAssistantModal({
                 autoCorrect={false}
                 keyboardType="url"
               />
-              <Text style={styles.configLabel}>Model / Agent</Text>
+              <Text style={styles.configLabel}>Daftar Model / Agent (Pisahkan koma)</Text>
               <TextInput
                 style={styles.configInput}
                 value={model}
                 onChangeText={setModel}
-                placeholder="auto"
+                placeholder="llama-3.3-70b-instruct,gemma-3-27b,gpt-4o-mini"
                 autoCapitalize="none"
               />
               <Text style={styles.configLabel}>API Key (opsional)</Text>
@@ -217,10 +220,11 @@ export function AiAssistantModal({
               placeholder={`Tanya AI tentang ${moduleName}…`}
               placeholderTextColor="#94A3B8"
               multiline
+              onSubmitEditing={() => void handleSend()}
             />
             <TouchableOpacity
               style={[styles.sendBtn, (loading || !prompt.trim()) && styles.sendBtnDisabled]}
-              onPress={handleSend}
+              onPress={() => void handleSend()}
               disabled={loading || !prompt.trim()}
               activeOpacity={0.85}
             >
@@ -249,8 +253,8 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   sheetKeyboardOpen: {
-    height: '100%',
-    maxHeight: '100%',
+    height: '92%',
+    maxHeight: '92%',
   },
   header: {
     flexDirection: 'row',
@@ -258,99 +262,151 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: '#F1F5F9',
   },
-  headerLeft: { flex: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerTitleWrap: { flexShrink: 1 },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
   botBadge: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: 18,
     backgroundColor: '#E0F2FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  subtitle: { fontSize: 11.5, color: '#64748B', fontWeight: '600' },
-  headerActions: { flexDirection: 'row', gap: 8 },
-  iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+  headerTitleWrap: {
+    flex: 1,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  subtitle: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  headerActions: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+  },
+  iconBtn: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
   },
   configBox: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 12,
     marginTop: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     gap: 6,
   },
-  configLabel: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
+  configLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+    marginTop: 4,
+  },
   configInput: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 6,
     fontSize: 13,
     color: '#0F172A',
   },
   saveBtn: {
     backgroundColor: '#0284C7',
-    borderRadius: 10,
-    paddingVertical: 9,
+    paddingVertical: 8,
+    borderRadius: 8,
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: 8,
   },
-  saveBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  chatArea: { flex: 1, marginVertical: 10 },
-  chatContent: { gap: 8, paddingBottom: 8 },
-  emptyText: { textAlign: 'center', color: '#94A3B8', fontSize: 13, marginTop: 24 },
+  saveBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 13,
+  },
+  chatArea: {
+    flex: 1,
+    marginVertical: 10,
+  },
+  chatContent: {
+    gap: 10,
+    paddingBottom: 10,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginTop: 20,
+    paddingHorizontal: 20,
+  },
   bubble: {
-    maxWidth: '85%',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 14,
+    maxWidth: '82%',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  userBubble: { alignSelf: 'flex-end', backgroundColor: '#0284C7' },
-  aiBubble: { alignSelf: 'flex-start', backgroundColor: '#F1F5F9' },
-  bubbleText: { fontSize: 13.5, color: '#0F172A', lineHeight: 19 },
-  userBubbleText: { color: '#FFFFFF' },
-  errorText: { color: '#DC2626', fontSize: 12.5, marginTop: 6, fontWeight: '600' },
+  userBubble: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#0284C7',
+    borderBottomRightRadius: 4,
+  },
+  aiBubble: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#F1F5F9',
+    borderBottomLeftRadius: 4,
+  },
+  bubbleText: {
+    fontSize: 14,
+    color: '#0F172A',
+    lineHeight: 20,
+  },
+  userBubbleText: {
+    color: '#FFFFFF',
+  },
+  errorText: {
+    fontSize: 12,
+    color: '#EF4444',
+    textAlign: 'center',
+    marginTop: 6,
+  },
   inputRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     gap: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#F1F5F9',
   },
   input: {
     flex: 1,
     backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13.5,
-    maxHeight: 90,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    maxHeight: 80,
+    fontSize: 14,
     color: '#0F172A',
-    textAlignVertical: 'top',
   },
   sendBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#0284C7',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendBtnDisabled: { opacity: 0.45 },
+  sendBtnDisabled: {
+    backgroundColor: '#CBD5E1',
+  },
 });

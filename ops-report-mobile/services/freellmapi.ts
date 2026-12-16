@@ -9,15 +9,16 @@ const STORAGE_KEYS = {
 export const DEFAULT_FREELMAPI_CONFIG = {
   baseUrl: 'http://10.0.2.2:3000/v1',
   apiKey: '',
-  model: 'auto',
+  model: 'llama-3.3-70b-instruct,gemma-3-27b,qwen2.5-72b-instruct,gpt-4o-mini',
 };
 
 const CHAT_TIMEOUT_MS = 60000;
 const MODELS_TIMEOUT_MS = 15000;
 
+export let aiLastModel = '';
+
 function normalizeBaseUrl(raw: string): string {
   let url = (raw || '').trim().replace(/\/+$/, '');
-  // Toleransi bila pengguna menempel URL endpoint lengkap.
   url = url.replace(/\/chat\/completions$/, '').replace(/\/models$/, '');
   return url || DEFAULT_FREELMAPI_CONFIG.baseUrl;
 }
@@ -176,11 +177,12 @@ function runLocalFallbackAssistant(userPrompt: string): string {
   );
 }
 
-export async function askFreeLlm(
+async function callLlmOnce(
+  model: string,
   messages: ChatMessage[],
-  config?: FreeLlmConfig,
+  cfg: FreeLlmConfig,
+  timeoutMs: number,
 ): Promise<string> {
-  const cfg = config ?? (await getFreeLlmConfig());
   const url = `${normalizeBaseUrl(cfg.baseUrl)}/chat/completions`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -189,7 +191,7 @@ export async function askFreeLlm(
   if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -197,28 +199,72 @@ export async function askFreeLlm(
       headers,
       signal: controller.signal,
       body: JSON.stringify({
-        model: cfg.model || 'auto',
+        model: model || 'auto',
         messages,
-        temperature: 0.4,
+        temperature: 0.2,
+        max_tokens: 2500,
         stream: false,
       }),
     });
 
-    if (!response.ok) {
-      const errText = await response.text().catch(() => '');
-      throw new Error(`FreeLLMAPI HTTP ${response.status}${errText ? `: ${errText}` : ''}`);
+    const raw = await response.text().catch(() => '');
+    let payload: { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } } = {};
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      // ignore
     }
 
-    const json = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const reply = json.choices?.[0]?.message?.content?.trim();
-    if (!reply) throw new Error('FreeLLMAPI mengembalikan respons kosong.');
-    return reply;
-  } catch {
-    const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-    return runLocalFallbackAssistant(lastUser);
+    if (!response.ok) {
+      const msg = payload.error?.message || raw.slice(0, 100);
+      throw new Error(`HTTP ${response.status}: ${msg}`);
+    }
+
+    let content = payload.choices?.[0]?.message?.content;
+    if (typeof content !== 'string') throw new Error('Respons AI tidak valid.');
+
+    // Clear reasoning <think> tags from thinking models
+    content = content.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    if (!content) throw new Error('Respons AI kosong.');
+
+    return content;
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function askFreeLlm(
+  messages: ChatMessage[],
+  config?: FreeLlmConfig,
+): Promise<string> {
+  const cfg = config ?? (await getFreeLlmConfig());
+  const userModels = (cfg.model || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+
+  const defaultFallbackModels = [
+    'llama-3.3-70b-instruct',
+    'gemma-3-27b',
+    'qwen2.5-72b-instruct',
+    'gpt-4o-mini',
+  ];
+
+  const candidateModels = Array.from(new Set([...userModels, ...defaultFallbackModels]));
+
+  const started = Date.now();
+  for (const m of candidateModels) {
+    const remaining = CHAT_TIMEOUT_MS - (Date.now() - started);
+    if (remaining < 5000) break;
+    try {
+      const reply = await callLlmOnce(m, messages, cfg, Math.min(25000, remaining));
+      aiLastModel = m;
+      return reply;
+    } catch {
+      // Try next candidate model seamlessly
+    }
+  }
+
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+  return runLocalFallbackAssistant(lastUser);
 }
